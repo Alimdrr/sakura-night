@@ -1,0 +1,100 @@
+{
+  "manifest_version": 3,
+  "name": "ASCII Sakura Night - Theme",
+  "version": "1.0.0",
+  "description": "Dark plum and blossom-pink Chrome theme to match the ASCII Sakura Night new tab.",
+  "theme": {
+    "images": {
+      "theme_frame": "images/frame.png",
+      "theme_frame_inactive": "images/frame_inactive.png"
+    },
+    "colors": {
+      "frame": [
+        18,
+        7,
+        26
+      ],
+      "frame_inactive": [
+        12,
+        5,
+        18
+      ],
+      "toolbar": [
+        28,
+        10,
+        36
+      ],
+      "toolbar_text": [
+        255,
+        214,
+        234
+      ],
+      "toolbar_button_icon": [
+        255,
+        170,
+        212
+      ],
+      "tab_text": [
+        255,
+        224,
+        238
+      ],
+      "tab_background_text": [
+        214,
+        160,
+        190
+      ],
+      "tab_background_text_inactive": [
+        170,
+        120,
+        150
+      ],
+      "bookmark_text": [
+        255,
+        206,
+        228
+      ],
+      "omnibox_background": [
+        14,
+        5,
+        20
+      ],
+      "omnibox_text": [
+        255,
+        226,
+        240
+      ],
+      "ntp_background": [
+        3,
+        4,
+        11
+      ],
+      "ntp_text": [
+        255,
+        214,
+        234
+      ],
+      "ntp_link": [
+        255,
+        160,
+        205
+      ],
+      "button_background": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "tints": {
+      "buttons": [
+        0.92,
+        0.6,
+        0.85
+      ]
+    },
+    "properties": {
+      "ntp_background_alignment": "bottom"
+    }
+  }
+}

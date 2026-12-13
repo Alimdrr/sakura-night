@@ -1,0 +1,14 @@
+{
+  "AppVersion": "1.0.0.0",
+  "Title": "ASCII Sakura Night",
+  "Thumbnail": "thumbnail.jpg",
+  "Preview": "thumbnail.jpg",
+  "Desc": "A huge cherry blossom tree built from thousands of animated ASCII characters: twisting trunk, swaying branches, falling petals, night mist. WebGL2.",
+  "Author": "ASCII Sakura Night",
+  "License": "",
+  "Contact": "",
+  "Type": 1,
+  "FileName": "index.html",
+  "Arguments": null,
+  "IsAbsolutePath": false
+}

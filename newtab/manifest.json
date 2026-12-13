@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "ASCII Sakura Night - New Tab",
+  "version": "1.4.0",
+  "description": "Animated ASCII cherry-blossom night, samurai and cat on every new tab and behind Brave Search. Soft key clicks and pink letters while typing.",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "permissions": [
+    "search",
+    "topSites",
+    "favicon",
+    "storage",
+    "bookmarks"
+  ],
+  "icons": {
+    "128": "icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://search.brave.com/*"
+      ],
+      "css": [
+        "brave.css"
+      ],
+      "js": [
+        "brave.js",
+        "sakura.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "typing.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    }
+  ]
+}

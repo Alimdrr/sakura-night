@@ -1,0 +1,22 @@
+{
+  "file": "index.html",
+  "preview": "thumbnail.jpg",
+  "title": "ASCII Sakura Night",
+  "type": "web",
+  "description": "A huge cherry blossom tree built from thousands of animated ASCII characters. WebGL2.",
+  "general": {
+    "properties": {
+      "quality": { "order": 1, "text": "Character density", "type": "combo", "value": "2",
+        "options": [ { "label": "Low", "value": "0" }, { "label": "Medium", "value": "1" }, { "label": "High", "value": "2" }, { "label": "Ultra", "value": "3" }, { "label": "Extreme", "value": "4" } ] },
+      "petals": { "order": 2, "text": "Falling petals (%)", "type": "slider", "min": 0, "max": 300, "value": 100 },
+      "wind": { "order": 3, "text": "Wind strength (%)", "type": "slider", "min": 0, "max": 300, "value": 100 },
+      "speed": { "order": 4, "text": "Animation speed (%)", "type": "slider", "min": 5, "max": 300, "value": 100 },
+      "samurai": { "order": 6, "text": "Samurai and cat", "type": "bool", "value": true },
+      "treeX": { "order": 5, "text": "Tree position (%)", "type": "slider", "min": 10, "max": 90, "value": 50 },
+      "glow": { "order": 6, "text": "Soft glow", "type": "bool", "value": true },
+      "scale": { "order": 7, "text": "Render resolution", "type": "combo", "value": "0",
+        "options": [ { "label": "100%", "value": "0" }, { "label": "85%", "value": "1" }, { "label": "70%", "value": "2" }, { "label": "50%", "value": "3" } ] },
+      "calm": { "order": 8, "text": "Calm mode (less motion)", "type": "bool", "value": false }
+    }
+  }
+}
