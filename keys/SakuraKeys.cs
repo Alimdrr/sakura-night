@@ -1,7 +1,8 @@
 // Soft key click for the parts of Chrome an add-on cannot reach: the address bar and the find box.
 // It never sees which keys are pressed. Windows only tells it "the text of Chrome's own text box changed".
+// It also keeps the theme's selection colour: Windows sometimes goes back to blue by itself while it is running.
 // Start it again to turn it off.
-using System; using System.Diagnostics; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading;
+using System; using System.Diagnostics; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading; using Microsoft.Win32;
 
 static class SakuraKeys
 {
@@ -20,9 +21,14 @@ static class SakuraKeys
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
     [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
+    delegate void TimerProc(IntPtr window, uint id, UIntPtr timer, uint time);
+    [DllImport("user32.dll")] static extern UIntPtr SetTimer(IntPtr window, UIntPtr id, uint ms, TimerProc proc);
+    [DllImport("user32.dll")] static extern uint GetSysColor(int which);
+    [DllImport("user32.dll")] static extern bool SetSysColors(int count, int[] which, uint[] colors);
     [DllImport("winmm.dll")] static extern bool PlaySound(IntPtr sound, IntPtr module, uint flags);
 
     static readonly EventProc onWindow = WindowChanged, onText = TextEvent;   // kept, or .NET would clean them up
+    static readonly TimerProc onTimer = delegate { KeepColours(); };
     static readonly Stopwatch clock = Stopwatch.StartNew();
     static IntPtr[] hooks = new IntPtr[0], clicks;
     static uint hooked; static long changed = -1000, played = -1000; static int next; static string log;
@@ -37,8 +43,27 @@ static class SakuraKeys
         for (int i = 0; i < clicks.Length; i++) clicks[i] = Click(r);
         SetWinEventHook(ForegroundChanged, ForegroundChanged, IntPtr.Zero, onWindow, 0, 0, 0);
         Follow(args.Length == 3 ? new IntPtr(long.Parse(args[2])) : GetForegroundWindow());   // tests may name a window
+        KeepColours(); SetTimer(IntPtr.Zero, UIntPtr.Zero, 2000, onTimer);
         Msg m; while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref m);
         return 0;
+    }
+
+    // Puts the saved colours (Control Panel\Colors) back when the live ones differ. Change them there and this follows.
+    static void KeepColours()
+    {
+        string[] names = { "Hilight", "HilightText", "HotTrackingColor" }; int[] which = { 13, 14, 26 };
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Colors"))
+                for (int i = 0; i < names.Length; i++)
+                {
+                    string[] c = ((k == null ? null : k.GetValue(names[i]) as string) ?? "").Split(' ');
+                    if (c.Length != 3) continue;
+                    uint want = (uint)(byte.Parse(c[0]) | byte.Parse(c[1]) << 8 | byte.Parse(c[2]) << 16);
+                    if (GetSysColor(which[i]) != want) SetSysColors(1, new[] { which[i] }, new[] { want });
+                }
+        }
+        catch (Exception) { }                                     // unreadable colours: leave Windows as it is
     }
 
     static string ClassOf(IntPtr window) { StringBuilder s = new StringBuilder(64); GetClassName(window, s, 64); return s.ToString(); }

@@ -16,7 +16,7 @@
 | `terminal/` | Palette de couleurs pour Windows Terminal |
 | `chatgpt-theme/` | Feuille de style pour l'application ChatGPT |
 | `claude-theme/` | Thème pour Claude Code, avec un petit samouraï en caractères |
-| `keys/` | Petit programme Windows (C#) : bruit de touches dans la barre d'adresse de Chrome |
+| `keys/` | Petit programme Windows (C#) : bruit de touches dans la barre d'adresse de Chrome et maintien de la couleur de sélection |
 
 ## Points forts
 
