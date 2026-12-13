@@ -1,0 +1,46 @@
+; Sakura Night
+[Theme]
+DisplayName=Sakura Night
+ThemeId={5A6B7C21-3C0E-4E0B-9B52-5AC0BA5A17E1}
+
+[Control Panel\Cursors]
+AppStarting=C:\SakuraNight\windows\cursors\working.ani
+Arrow=C:\SakuraNight\windows\cursors\arrow.cur
+Crosshair=C:\SakuraNight\windows\cursors\cross.cur
+Hand=C:\SakuraNight\windows\cursors\hand.cur
+Help=C:\SakuraNight\windows\cursors\help.cur
+IBeam=C:\SakuraNight\windows\cursors\ibeam.cur
+No=C:\SakuraNight\windows\cursors\no.cur
+NWPen=C:\SakuraNight\windows\cursors\pen.cur
+SizeAll=C:\SakuraNight\windows\cursors\move.cur
+SizeNESW=C:\SakuraNight\windows\cursors\nesw.cur
+SizeNS=C:\SakuraNight\windows\cursors\ns.cur
+SizeNWSE=C:\SakuraNight\windows\cursors\nwse.cur
+SizeWE=C:\SakuraNight\windows\cursors\ew.cur
+UpArrow=C:\SakuraNight\windows\cursors\up.cur
+Wait=C:\SakuraNight\windows\cursors\busy.ani
+DefaultValue=Sakura Night
+
+[Control Panel\Colors]
+Hilight=176 68 122
+HilightText=255 255 255
+HotTrackingColor=214 92 148
+
+[Control Panel\Desktop]
+Wallpaper=C:\SakuraNight\windows\sakura-wallpaper.png
+TileWallpaper=0
+WallpaperStyle=10
+Pattern=
+
+[VisualStyles]
+Path=%SystemRoot%\resources\themes\Aero\Aero.msstyles
+ColorStyle=NormalColor
+Size=NormalSize
+AutoColorization=0
+ColorizationColor=0XC4FF8CC8
+SystemMode=Dark
+AppMode=Dark
+VisualStyleVersion=10
+
+[MasterThemeSelector]
+MTSM=RJSPBS

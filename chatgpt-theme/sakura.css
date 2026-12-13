@@ -1,0 +1,41 @@
+/* ── Sakura Night v3: the app's own colour names, plus as few layout hooks as possible (the app renames its classes often) ── */
+html.cdxtheme-codex-skin.cdxtheme-codex-skin {
+  color-scheme: dark !important;
+  --sk-glass: rgba(12, 6, 20, .72); --sk-solid: #140b1e; --sk-line: rgba(255, 140, 200, .24); --sk-mono: "Cascadia Mono", Consolas, monospace;
+  --color-surface: #0b0613 !important; --color-surface-secondary: #100818 !important; --color-surface-tertiary: #1c1029 !important; --color-surface-card: #140b1e !important;
+  --color-surface-elevated: #170c22 !important; --color-surface-elevated-secondary: #1f122c !important; --smoothing-background-color: #0b0613 !important;
+  --gray-0: #07050e !important; --gray-100: #0e0817 !important; --gray-200: #1c1029 !important; --gray-300: #2c1a3a !important; --gray-500: #7d6478 !important;
+  --color-text: #f8eaf3 !important; --color-text-primary: #f8eaf3 !important; --color-text-prose: #f8eaf3 !important; --color-text-emphasis: #ffffff !important;
+  --color-text-secondary: #cdb3c5 !important; --color-text-tertiary: #a88fa2 !important; --color-text-disabled: #8d7688 !important; --color-codex-description: #a88fa2 !important;
+  --color-border: rgba(255, 140, 200, .16) !important; --color-border-subtle: rgba(255, 140, 200, .09) !important; --color-border-strong: rgba(255, 140, 200, .3) !important; --color-border-secondary-outline: rgba(255, 140, 200, .28) !important;
+  --color-accent: #ff8cc8 !important; --color-ring: #ff8cc8 !important; --color-blue: #ff8cc8 !important; --color-text-accent: #ff9fd2 !important; --color-text-info: #ff9fd2 !important; --color-content-blue: #ff9fd2 !important;
+  --link-primary-text-color: #ff9fd2 !important; --link-primary-text-color-hover: #ffc4e2 !important; --switch-track-color-checked: #ff6fb8 !important; --color-background-text-selection: rgba(255, 110, 185, .45) !important;
+  --blue-100: #ffe0f0 !important; --blue-200: #ffc4e2 !important; --blue-300: #ffa6d5 !important; --blue-400: #ff8cc8 !important; --blue-500: #d9609f !important; --blue-600: #8f3568 !important; --blue-700: #5c2146 !important; --blue-a50: rgba(255, 140, 200, .16) !important;
+  --color-background-info-solid: #ff8cc8 !important; --color-text-info-solid: #1c0a24 !important; --color-background-info-soft-alpha: rgba(255, 140, 200, .16) !important; --color-text-info-soft: #ffa6d5 !important;
+  --color-background-secondary-ghost-hover: rgba(255, 140, 200, .12) !important; --color-background-primary-ghost-hover: rgba(255, 140, 200, .12) !important; --color-background-primary-ghost-active: rgba(255, 140, 200, .2) !important;
+  --color-background-secondary-soft: rgba(255, 140, 200, .08) !important; --color-background-secondary-soft-alpha: rgba(255, 140, 200, .11) !important; --color-background-secondary-solid: rgba(255, 140, 200, .08) !important; --color-background-primary-soft: #1c1029 !important;
+  --color-background-primary-solid: #ff8cc8 !important; --color-background-primary-solid-hover: #ffb3da !important; --color-text-primary-solid: #1c0a24 !important;
+}
+
+/* one sharp scene behind the whole window */
+html.cdxtheme-codex-skin.cdxtheme-codex-skin body { background: #03040b var(--cdxtheme-image-hero) center / cover no-repeat fixed !important; color: #f8eaf3; }
+html.cdxtheme-codex-skin.cdxtheme-codex-skin #cdxtheme-codex-skin-chrome { display: none !important; }
+
+/* the panel behind the page and the page itself are glass: the scene shows, the text stays readable */
+html.cdxtheme-codex-skin.cdxtheme-codex-skin #root div.pointer-events-none.absolute.inset-y-0.bg-surface { background: none !important; border: 0 !important; box-shadow: none !important; }
+html.cdxtheme-codex-skin.cdxtheme-codex-skin #root main.relative.isolate { background: rgba(7, 4, 14, .84) !important; border: 0 !important; border-left: 1px solid var(--sk-line) !important; border-radius: 0 !important; box-shadow: none !important; transition: background .4s; }
+html.cdxtheme-codex-skin.cdxtheme-codex-skin.cdxtheme-codex-skin #root main.relative.isolate:has(h1.heading-xl) { background: linear-gradient(90deg, rgba(3, 4, 11, .5), rgba(3, 4, 11, .12) 65%) !important; }
+html.cdxtheme-codex-skin.cdxtheme-codex-skin #root main [class*="app-shell-content-fade"] { background: none !important; }
+
+/* message box */
+html.cdxtheme-codex-skin.cdxtheme-codex-skin [class*="ComposerSurface-"] {
+  --composer-layout-surface-background: #140b1e; background: rgba(14, 7, 23, .93) !important; border: 1px solid rgba(255, 140, 200, .36) !important; box-shadow: 0 10px 34px rgba(3, 4, 11, .6) !important;
+}
+html.cdxtheme-codex-skin.cdxtheme-codex-skin [class*="ComposerSurface-"]:focus-within { border-color: #ff8cc8 !important; box-shadow: 0 0 0 1px rgba(255, 140, 200, .3), 0 0 30px rgba(255, 90, 170, .2) !important; }
+html.cdxtheme-codex-skin.cdxtheme-codex-skin #root main h1 { text-shadow: 0 0 26px rgba(255, 110, 180, .55), 0 2px 14px #03040b; }
+
+/* code and scrollbars */
+html.cdxtheme-codex-skin.cdxtheme-codex-skin main pre { background: #0a0612 !important; border: 1px solid var(--sk-line) !important; border-radius: 12px !important; }
+html.cdxtheme-codex-skin.cdxtheme-codex-skin main :is(pre, code) { font-family: var(--sk-mono) !important; }
+html.cdxtheme-codex-skin.cdxtheme-codex-skin main :not(pre) > code { background: rgba(255, 140, 200, .13) !important; color: #ffd0e8 !important; border-radius: 5px; }
+html.cdxtheme-codex-skin.cdxtheme-codex-skin ::-webkit-scrollbar-thumb { background: rgba(255, 140, 200, .3); border-radius: 8px; }
