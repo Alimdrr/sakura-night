@@ -53,3 +53,10 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   Promise.resolve(run(m, sender.tab)).then(r => reply(r ?? {}), () => reply({ error: true }));
   return true;
 });
+
+// Chrome gives new add-on styles only to pages opened afterwards, so tabs that are already open get the pink highlight here.
+async function pinkOpenTabs() {
+  for (const t of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'], discarded: false }))
+    chrome.scripting.insertCSS({ target: { tabId: t.id, allFrames: true }, files: ['select.css'], origin: 'USER' }).catch(() => {});   // pages Chrome protects refuse it
+}
+chrome.runtime.onInstalled.addListener(pinkOpenTabs);
