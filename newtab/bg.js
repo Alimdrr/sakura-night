@@ -60,3 +60,8 @@ async function pinkOpenTabs() {
     chrome.scripting.insertCSS({ target: { tabId: t.id, allFrames: true }, files: ['select.css'], origin: 'USER' }).catch(() => {});   // pages Chrome protects refuse it
 }
 chrome.runtime.onInstalled.addListener(pinkOpenTabs);
+// Switching versions leaves the browser's plain page in new tabs: bring the sakura one back.
+chrome.runtime.onInstalled.addListener(async () => {
+  for (const t of await chrome.tabs.query({}))
+    if (/^(chrome|edge):\/\/(newtab|new-tab-page)/.test(t.url) || t.url.startsWith('https://ntp.msn.com/edge/ntp')) chrome.tabs.update(t.id, { url: 'chrome://newtab/' }).catch(() => {});
+});
