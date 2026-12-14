@@ -1,0 +1,74 @@
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #03040b; }
+::selection { background: #b0447a; color: #fff; }
+canvas { display: block; width: 100vw; height: 100vh; }
+#dbg { display: none; position: fixed; left: 10px; bottom: 10px; color: #f7a3c6; font: 12px Consolas, monospace; background: rgba(5,4,14,.7); padding: 4px 8px; border-radius: 4px; }
+#ui { position: fixed; left: 0; right: 0; bottom: 5vh; display: flex; flex-direction: column; align-items: center; gap: 14px; font-family: Consolas, 'Cascadia Mono', monospace; }
+#clock { color: #ffd9ea; font-size: 44px; letter-spacing: 6px; text-shadow: 0 0 18px rgba(255,120,190,.55); }
+#q { width: min(520px, 80vw); padding: 10px 16px; font: 16px Consolas, monospace; color: #ffe6f1; background: rgba(12,6,22,.55);
+     border: 1px solid rgba(255,150,200,.35); border-radius: 6px; outline: none; backdrop-filter: blur(6px); }
+#q::placeholder { color: rgba(255,200,225,.5); }
+#q:focus { border-color: rgba(255,170,215,.8); box-shadow: 0 0 16px rgba(255,120,190,.35); }
+
+/* ---- shortcut dock: a moonlit shelf of glyph-framed lanterns */
+#dock { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rail { color: rgba(255,170,210,.45); font-size: 12px; letter-spacing: 2px; text-shadow: 0 0 8px rgba(255,120,190,.5); user-select: none; }
+#tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: min(880px, 92vw); }
+.tile { box-sizing: border-box; position: relative; width: 82px; padding: 10px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+        text-decoration: none; color: #f6d2e3; background: linear-gradient(180deg, rgba(40,14,44,.55), rgba(10,5,20,.55));
+        border: 1px solid rgba(255,150,200,.18); border-radius: 4px; backdrop-filter: blur(5px);
+        transition: transform .25s ease, border-color .25s, box-shadow .25s; }
+/* ASCII corner brackets */
+.tile::before, .tile::after { position: absolute; font-size: 11px; line-height: 1; color: rgba(255,175,215,.55); transition: color .25s; }
+.tile::before { content: '┌'; top: 2px; left: 3px; }
+.tile::after  { content: '┘'; bottom: 2px; right: 3px; }
+.tile:hover, .tile:focus-visible { transform: translateY(-4px); border-color: rgba(255,170,215,.7); outline: none;
+        box-shadow: 0 6px 22px rgba(255,90,170,.28), inset 0 0 14px rgba(255,120,190,.12); }
+.tile:hover::before, .tile:hover::after { color: #ffd0e6; }
+.ico { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%;
+       background: radial-gradient(circle, rgba(255,140,200,.22), transparent 70%); }
+.ico img { width: 20px; height: 20px; filter: drop-shadow(0 0 4px rgba(255,140,200,.45)); }
+.lbl { font-size: 11px; max-width: 76px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lbl::before { content: '› '; color: rgba(255,160,205,.6); }
+.x { position: absolute; top: 1px; right: 4px; font-size: 12px; color: rgba(255,200,225,.0); cursor: pointer; padding: 0 2px; background: none; border: 0; font-family: inherit; }
+.tile:hover .x { color: rgba(255,200,225,.75); }
+.x:hover { color: #fff !important; }
+.tile.add { justify-content: center; color: rgba(255,190,220,.6); cursor: pointer; font: inherit; }
+.tile.add .plus { font-size: 22px; line-height: 28px; }
+@media (max-height: 640px) { #clock { font-size: 32px; } .tile { width: 70px; } }
+
+/* ---- edit box */
+#edit { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(3,2,10,.45); backdrop-filter: blur(2px); font-family: Consolas, monospace; }
+#edit[hidden] { display: none; }
+#ef { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; color: #f6d2e3; background: rgba(16,7,26,.9);
+      border: 1px solid rgba(255,160,210,.45); border-radius: 4px; box-shadow: 0 0 30px rgba(255,90,170,.25); }
+.ehead { color: #ffc6e0; text-align: center; }
+#ef label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+#ef input { width: 280px; padding: 6px 8px; font: 13px Consolas, monospace; color: #ffe6f1; background: rgba(0,0,0,.4); border: 1px solid rgba(255,150,200,.3); border-radius: 3px; outline: none; }
+#ef input:focus { border-color: rgba(255,170,215,.8); }
+.ebtns { display: flex; justify-content: flex-end; gap: 10px; }
+.ebtns button { font: 13px Consolas, monospace; color: #ffd0e6; background: none; border: 0; cursor: pointer; }
+.ebtns button:hover { color: #fff; text-shadow: 0 0 8px rgba(255,140,200,.8); }
+
+/* ---- favourites strip along the top, like a lantern string */
+#favs { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 2px; padding: 8px 14px;
+        font: 12px Consolas, 'Cascadia Mono', monospace; color: #f6d2e3;
+        background: linear-gradient(180deg, rgba(8,3,16,.72), rgba(8,3,16,0)); }
+#favs:empty { display: none; }
+.fhead { color: rgba(255,175,215,.7); margin-right: 8px; text-shadow: 0 0 8px rgba(255,120,190,.6); user-select: none; white-space: nowrap; }
+.fav { position: relative; display: flex; align-items: center; gap: 6px; padding: 4px 9px; color: inherit; text-decoration: none;
+       border: 1px solid transparent; border-radius: 3px; white-space: nowrap; max-width: 190px; cursor: pointer; background: none; font: inherit; }
+.fav img { width: 14px; height: 14px; flex: none; }
+.fav span { overflow: hidden; text-overflow: ellipsis; }
+.fav:hover, .fav:focus-visible, .fav.open { border-color: rgba(255,170,215,.5); background: rgba(40,12,44,.55); outline: none;
+       box-shadow: 0 0 12px rgba(255,90,170,.25); }
+.sep { color: rgba(255,160,205,.3); user-select: none; }
+.menu { position: absolute; top: calc(100% + 4px); left: 0; min-width: 220px; max-height: 60vh; overflow: auto; padding: 6px;
+        display: none; flex-direction: column; background: rgba(16,7,26,.94); border: 1px solid rgba(255,160,210,.4); border-radius: 4px;
+        box-shadow: 0 8px 28px rgba(0,0,0,.5), 0 0 20px rgba(255,90,170,.18); z-index: 5; }
+.fav.open > .menu { display: flex; }
+.menu .fav { max-width: 320px; }
+#favs .more { margin-left: auto; }
+#favs .more > .menu { left: auto; right: 0; }
+
+/* room for the side bar */
+#favs { padding-left: 66px; }

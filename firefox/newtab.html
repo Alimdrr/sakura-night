@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" data-clock="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Tab</title>
+<link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="dbg"></div>
+<nav id="favs" aria-label="Bookmarks"></nav>
+<div id="ui">
+  <div id="clock"></div>
+  <form id="f"><input id="q" placeholder="> search_" autocomplete="off" spellcheck="false"></form>
+  <nav id="dock" aria-label="Shortcuts">
+    <div class="rail" aria-hidden="true">─────────── ✿ ───────────</div>
+    <div id="tiles"></div>
+  </nav>
+</div>
+<div id="edit" hidden>
+  <form id="ef">
+    <div class="ehead">┌─ <span id="etitle">add shortcut</span> ─┐</div>
+    <label>name <input id="en" maxlength="40" spellcheck="false"></label>
+    <label>url&nbsp; <input id="eu" spellcheck="false" placeholder="https://"></label>
+    <div class="ebtns"><button type="button" id="ecancel">[ cancel ]</button><button type="submit">[ save ]</button></div>
+  </form>
+</div>
+<script src="update.js"></script>
+<script src="typing.js"></script>
+<script src="newtab.js"></script>
+<script src="sakura.js"></script>
+<script src="rail.js"></script>
+</body>
+</html>

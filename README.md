@@ -1,6 +1,6 @@
 # Sakura Night 🌸
 
-**Un cerisier japonais animé, entièrement dessiné avec des caractères, et un thème assorti pour tout l'ordinateur : Windows, Chrome, terminal et assistants IA.**
+**Un cerisier japonais animé, entièrement dessiné avec des caractères, et un thème assorti pour tout l'ordinateur : Windows, Chrome, Firefox, terminal et assistants IA.**
 
 ![Le fond d'écran Sakura Night](captures/fond-ecran.jpg)
 
@@ -11,6 +11,7 @@
 | `web/` | Fond d'écran animé (JavaScript et WebGL2, sans dépendance) |
 | `newtab/` | Extension Chrome : nouvel onglet, barre latérale, bloqueur de publicités, bruit de touches, sélection rose |
 | `theme/` | Thème de couleurs pour Chrome |
+| `firefox/` | La même extension pour Firefox, couleurs comprises (créée à partir de `newtab/` et `theme/` avec `tools/build_firefox.py`) |
 | `windows/` | Thème Windows 11 : couleurs, curseurs, images et réglages Windhawk (barre des tâches, menu Démarrer, notifications, Explorateur, Paramètres, horloge, widgets) |
 | `taskbar/` | Images de la barre des tâches et des réglages rapides |
 | `terminal/` | Palette de couleurs pour Windows Terminal |
@@ -49,6 +50,20 @@ Il faut choisir `theme` et `newtab` eux-mêmes, pas le grand dossier qui les con
 
 **Enlever :** pour les couleurs, Paramètres > Apparence > **Rétablir le thème par défaut**. Pour le reste, bouton **Supprimer** de l'extension dans `chrome://extensions`.
 
+### Installer sur Firefox
+
+Firefox 140 ou plus récent, sur ordinateur. Une seule extension contient tout : couleurs, nouvel onglet, barre latérale, bloqueur de publicités et bruit de touches.
+
+1. Télécharger et extraire le ZIP, comme aux étapes 1 et 2 pour Chrome.
+2. Dans Firefox, écrire `about:debugging#/runtime/this-firefox` dans la barre d'adresse et appuyer sur Entrée.
+3. Cliquer sur **Charger un module complémentaire temporaire**.
+4. Ouvrir le dossier `firefox` et choisir le fichier `manifest.json`.
+5. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
+
+**À savoir :** Firefox enlève cette extension quand on le ferme, car elle n'est pas encore signée par Mozilla. Il faut alors refaire les étapes 2 à 4.
+
+**Différence avec Chrome :** Firefox interdit aux extensions d'ouvrir ses propres pages (paramètres, mots de passe…). La barre copie donc leur adresse, à coller dans la barre d'adresse.
+
 ### Le reste
 
 **Windows 11 :**
@@ -64,7 +79,7 @@ Il faut choisir `theme` et `newtab` eux-mêmes, pas le grand dossier qui les con
 
 ## Vie privée
 
-- **Extension :** elle doit pouvoir agir sur les pages web pour jouer le son, bloquer les publicités et afficher la barre. Elle n'enregistre pas ce qui est tapé et ne l'envoie nulle part. Une recherche lancée depuis le nouvel onglet passe par le moteur de recherche du navigateur. L'historique, les favoris et les téléchargements sont lus seulement quand on ouvre leur panneau, et ne sont ni enregistrés ni envoyés.
+- **Extension :** elle doit pouvoir agir sur les pages web pour jouer le son, bloquer les publicités et afficher la barre. Elle n'enregistre pas ce qui est tapé et ne l'envoie nulle part. Une recherche lancée depuis le nouvel onglet passe par le moteur de recherche du navigateur. L'historique, les favoris et les téléchargements sont lus seulement quand on ouvre leur panneau, et ne sont ni enregistrés ni envoyés. Sur Firefox, les icônes des sites affichés dans le nouvel onglet sont gardées sur l'ordinateur.
 - **`keys/` :** le programme ne voit pas quelles touches sont utilisées. Windows lui signale seulement qu'un champ de texte de Chrome a changé.
 
 ## Crédits

@@ -1,0 +1,2 @@
+/* Pink instead of blue for selected text, on every site */
+::selection { background: #b0447a !important; color: #fff !important; }

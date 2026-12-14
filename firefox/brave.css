@@ -1,0 +1,40 @@
+/* Brave Search results in the sakura theme */
+html:root {
+  --color-page-background: #0a0414 !important; --color-container-background: #160a22 !important; --color-container-highlight: #251033 !important;
+  --color-text-primary: #f6dde9 !important; --color-text-secondary: #d3a9c0 !important; --color-text-tertiary: #a67f97 !important; --color-text-interactive: #ffa6d3 !important;
+  --color-icon-interactive: #ffa6d3 !important; --color-icon-default: #d3a9c0 !important;
+  --color-button-background: #d9659f !important; --color-button-hover: #ff8cc8 !important; --color-container-interactive: rgba(255,140,200,.16) !important;
+  --color-divider-subtle: rgba(255,140,200,.16) !important; --color-divider-strong: rgba(255,140,200,.34) !important; --color-divider-interactive: rgba(255,140,200,.45) !important; }
+html { background: #03040b !important; }
+html body { background: transparent !important; }
+#sakura-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: .85; }
+#sakura-veil { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(5,3,12,.9), rgba(5,3,12,.82) 58%, rgba(5,3,12,.62)); }
+::selection { background: #ff8cc8; color: #1c0a24; }
+html { scrollbar-color: #7d3f66 transparent; }
+.vscroll-thumb { background: #b86a98 !important; }
+
+/* search box */
+#searchform { background: rgba(20,8,32,.92) !important; border: 1px solid rgba(255,140,200,.38) !important; box-shadow: none !important; }
+#searchform:focus-within { border-color: #ff8cc8 !important; box-shadow: 0 0 22px rgba(255,90,170,.28) !important; }
+#searchform textarea, #searchform input { color: #ffe6f1 !important; caret-color: #ff8cc8; }
+#searchform button, header button { color: #ffb9da !important; }
+
+/* panels, cards and chips */
+#infobox, #infobox > section, .infobox-attr, .sidebar-lip, .conversation-input-field, .enrichment-card-item, a.followup {
+  background-color: rgba(22,10,34,.82) !important; border-color: rgba(255,140,200,.2) !important; }
+a.deep-link, .components-button-small { background-color: rgba(255,140,200,.1) !important; color: #ffc2df !important; }
+a.deep-link:hover, .components-button-small:hover, .enrichment-card-item:hover, a.followup:hover { background-color: rgba(255,140,200,.2) !important; }
+
+/* text */
+#search-page .search-snippet-title, #search-page a .title, #search-page .t-interactive { color: #ffa6d3 !important; }
+#search-page a:visited .search-snippet-title { color: #c9a0dc !important; }
+#search-page a:hover .search-snippet-title { text-shadow: 0 0 14px rgba(255,110,180,.5); }
+nav .tab-item.active a { color: #ff8cc8 !important; }
+#search-page strong { color: #ffe6f1 !important; }
+
+#usage-metrics-notice { background: #1c0d2a !important; border: 1px solid rgba(255,140,200,.3) !important; }
+button.variant--primary.footer-button { color: #ffc2df !important; border-color: rgba(255,140,200,.4) !important; }
+/* fades that were grey */
+#searchform div::before { background-image: linear-gradient(90deg, rgba(20,8,32,0), rgb(20,8,32)) !important; }
+header .fade, nav .fade, .fade.click-through, #main .fade { background-image: linear-gradient(90deg, rgba(10,4,20,0), #0a0414) !important; }
+.bottom-fade { background-image: linear-gradient(0deg, #0a0414 12px, rgba(10,4,20,0)) !important; }
