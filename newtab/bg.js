@@ -80,10 +80,51 @@ const player = async m => {
 const NOW = { track: null, queue: [], playing: false, at: 0, volume: .8, loop: 'all' };
 const getNow = async () => ({ ...NOW, ...(await chrome.storage.local.get('now')).now });
 const setNow = async more => { const now = { ...await getNow(), ...more }; await chrome.storage.local.set({ now }); return now; };
-const light = ({ id, name, artist, url, page, licence, length, saved, art, preview }) => ({ ...(/^data:image\//.test(art) && art.length < 16000 && { art }), ...(preview && { preview: true }), id: String(id), name: String(name).slice(0, 160), artist: String(artist ?? '').slice(0, 100), url, page, licence, length, saved: !!saved });
+const light = ({ id, name, artist, url, page, licence, length, saved, art, preview, video }) => ({ ...(/^[\w-]{11}$/.test(video) && { video }), ...(/^data:image\//.test(art) && art.length < 16000 && { art }), ...(preview && { preview: true }), id: String(id), name: String(name).slice(0, 160), artist: String(artist ?? '').slice(0, 100), url, page, licence, length, saved: !!saved });
+// Songs from "All songs" are played in full by YouTube itself, in a pinned tab that stays in the background; tube.js there passes on the buttons of the pink player.
+let tube = null;      // { port, status, at, length, playing, title, id, want, chosen }
+const YT = 'https://www.youtube.com/';
+const goOf = t => t.video ? YT + 'watch?v=' + t.video : YT + 'results?search_query=' + encodeURIComponent((t.name + ' ' + t.artist).trim());
+// The browser loads no video in a tab that has not played yet: show it until it starts (about a second, first song only), then your page comes back.
+let waking = false;
+const wake = async ({ id, windowId }) => {
+  if (waking) return; waking = true;
+  try {
+    const [here] = await chrome.tabs.query({ active: true, windowId }); if (!here || here.id === id) return;
+    await chrome.tabs.update(id, { active: true });
+    for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 150)); const [a] = await chrome.scripting.executeScript({ target: { tabId: id }, func: () => { const v = document.querySelector('#movie_player video'); return v?.readyState > 1 ? v.paused ? 1 : 2 : 0; } }).catch(() => []); if (a?.result === 2 || (a?.result === 1 && i > 12)) break; }
+    if ((await chrome.tabs.query({ active: true, windowId }))[0]?.id === id) await chrome.tabs.update(here.id, { active: true });      // unless you went elsewhere meanwhile
+  } finally { setTimeout(() => { waking = false; }, 3000); }
+};
+const push = m => { try { tube?.port?.postMessage(m); return !!tube?.port; } catch { return false; } };
+chrome.runtime.onConnect.addListener(async port => {
+  if (port.name !== 'tube' || port.sender.id !== chrome.runtime.id) return;
+  tube = { ...tube, port, status: 'search' };
+  port.onDisconnect.addListener(() => { if (tube?.port === port) tube = { ...tube, port: null, status: 'closed', playing: false }; });
+  port.onMessage.addListener(async m => {
+    if (tube?.port !== port) return;
+    const n = await getNow(); if (!n.track?.preview) { if (m.playing && n.playing) push({ op: 'pause' }); return; }
+    if (m.ended) { await step(1, true); return; }
+    if (m.asleep) wake(port.sender.tab);
+    const fresh = m.id && m.id !== tube.id; Object.assign(tube, m);
+    if (fresh) push({ op: 'volume', volume: n.volume });
+    if (m.status === 'ok' && n.playing !== m.playing) await setNow({ playing: m.playing, at: m.at });
+  });
+  const n = await getNow(); if (n.track?.preview) port.postMessage({ op: 'want', want: { at: n.since, length: n.track.length } });
+});
+const tubeTab = async () => { const { tubeTab: id } = await chrome.storage.session.get('tubeTab'); return id && await chrome.tabs.get(id).then(() => id, () => 0); };
+const startTube = async (track, queue) => {
+  await player({ op: 'pause' }); const since = Date.now(), go = goOf(track); await setNow({ track, at: 0, playing: true, since, ...(queue && { queue }) });
+  if (tube) Object.assign(tube, { status: tube.port ? 'search' : 'closed', at: 0, length: 0, playing: false, id: '' });
+  if (push({ op: 'go', go, want: { at: since, length: track.length } })) return {};
+  const id = await tubeTab();
+  if (id) { await chrome.tabs.update(id, { url: go }); return {}; }
+  await chrome.storage.session.set({ tubeTab: (await chrome.tabs.create({ url: go, pinned: true, active: false })).id });
+  return {};
+};
 const start = async (track, queue, at = 0) => {
-  // Deezer's preview addresses stop working after a while: ask for a new one.
-  if (/^deezer-\d+$/.test(track.id)) track = { ...track, url: await fetch('https://api.deezer.com/track/' + track.id.slice(7), { credentials: 'omit' }).then(r => r.json()).then(t => t.preview || track.url, () => track.url) };
+  if (track.preview) return startTube(track, queue);
+  push({ op: 'pause' });
   const n = await setNow({ track, at, playing: true, ...(queue && { queue }) }), r = await player({ op: 'play', track, at, volume: n.volume });
   if (r?.error || !r?.playing) { await setNow({ playing: false }); return { no: 'This one could not be played.' }; }
   return {};
@@ -161,7 +202,7 @@ const findSong = async (text, page = 0) => {
   return { more: !!deezer.more, rows: await Promise.all(rows.map(async t => light({ ...t, licence: '', preview: true, art: await cover(t.pic ?? '') }))) };
 };
 const music = {
-  async now() { const n = await getNow(), p = await player({ op: 'now' }); return { ...n, queue: undefined, ...(p?.loaded ? { at: p.at, length: p.length || n.track?.length, playing: p.playing } : { playing: false, length: n.track?.length }) }; },
+  async now() { const n = await getNow(); if (n.track?.preview) return { ...n, queue: undefined, tube: tube?.port ? tube.status : await tubeTab() ? 'search' : 'closed', at: tube?.at ?? 0, length: tube?.length || n.track.length, playing: !!tube?.playing }; const p = await player({ op: 'now' }); return { ...n, queue: undefined, ...(p?.loaded ? { at: p.at, length: p.length || n.track?.length, playing: p.playing } : { playing: false, length: n.track?.length }) }; },
   async list() { return { rows: (await songs('readonly', s => s.getAll())).sort((a, b) => b.added - a.added).map(s => ({ ...light(s), size: s.size })) }; },
   // Free-to-use music and sounds from Openverse. Only the words typed here are sent.
   async find({ text, kind, page }) {
@@ -173,20 +214,22 @@ const music = {
   },
   play: ({ track, queue }) => start(light(track), queue.slice(0, 300).map(light)),
   async toggle() {
-    const n = await getNow(), p = await player({ op: 'now' }); if (!n.track) return {};
+    const n = await getNow(); if (!n.track) return {};
+    if (n.track.preview) { if (!tube?.port) return startTube(n.track); push({ op: tube.playing ? 'pause' : 'play' }); return {}; }
+    const p = await player({ op: 'now' });
     if (p?.loaded && p.playing) { const r = await player({ op: 'pause' }); await setNow({ playing: false, at: r.at }); return {}; }
     if (p?.loaded) { await player({ op: 'resume' }); await setNow({ playing: true }); return {}; }
     return start(n.track, null, n.at);
   },
-  async hush() { const p = await player({ op: 'now' }); if (p?.playing) { const r = await player({ op: 'pause' }); await setNow({ playing: false, at: r.at }); } return {}; },
+  async hush() { push({ op: 'pause' }); const p = await player({ op: 'now' }); if (p?.playing) { const r = await player({ op: 'pause' }); await setNow({ playing: false, at: r.at }); } return {}; },
   next: () => step(1), prev: () => step(-1), ended: () => step(1, true),
   async tick() { const p = await player({ op: 'now' }); if (p?.playing) await setNow({ at: p.at }); return {}; },
-  async seek({ at }) { if (!Number.isFinite(at)) return {}; await player({ op: 'seek', at }); await setNow({ at }); return {}; },
-  async volume({ volume }) { if (!(volume >= 0 && volume <= 1)) return {}; await player({ op: 'volume', volume }); await setNow({ volume }); return {}; },
+  async seek({ at }) { if (!Number.isFinite(at)) return {}; if ((await getNow()).track?.preview) { push({ op: 'seek', at }); return {}; } await player({ op: 'seek', at }); await setNow({ at }); return {}; },
+  async volume({ volume }) { if (!(volume >= 0 && volume <= 1)) return {}; push({ op: 'volume', volume }); await player({ op: 'volume', volume }); await setNow({ volume }); return {}; },
   loop: async () => ({ loop: (await setNow({ loop: { all: 'one', one: 'off', off: 'all' }[(await getNow()).loop] })).loop }),
   // Download: kept in the player and as a file in Downloads/Sakura Music.
   async save({ track }) {
-    if (track.preview) return { no: 'Only a 30-second preview of this song is free.' };
+    if (track.preview) return { no: 'This song can be played, not downloaded.' };
     const t = light(track), got = await fetchSong(t.url); if (got.no) return got;
     await keep(t, got.blob);
     const end = { 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/flac': 'flac', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a' }[got.blob.type.split(';')[0]] ?? 'mp3';
@@ -196,6 +239,16 @@ const music = {
   // With a playlist id, the songs also go into that playlist.
   async link({ url, list }) {
     const site = host(url); if (!site) return { no: 'This is not a web link.' };
+    // YouTube links are played by YouTube, never downloaded.
+    const video = /(^|\.)youtube\.com$/.test(site) ? url.match(/[?&]v=([\w-]{11})/)?.[1] ?? url.match(/\/(?:shorts|live|embed)\/([\w-]{11})/)?.[1] : site === 'youtu.be' && url.match(/youtu\.be\/([\w-]{11})/)?.[1];
+    if (video) {
+      const info = await fetch(YT + 'oembed?format=json&url=' + encodeURIComponent(YT + 'watch?v=' + video), { credentials: 'omit' }).then(r => r.ok ? r.json() : null, () => null);
+      if (!info) return { no: 'YouTube does not have this video.' };
+      const track = light({ id: 'tube-' + video, name: info.title, artist: info.author_name, page: YT + 'watch?v=' + video, licence: '', preview: true, video, art: await cover(`https://i.ytimg.com/vi/${video}/default.jpg`) });
+      if (!list) return { ok: true, n: 1, track };
+      await editLists(ls => { const l = ls.find(l => l.id === list); if (l && !l.songs.some(x => x.id === track.id)) l.songs.push(track); });
+      return { ok: true, n: 1 };
+    }
     if (/(^|\.)(youtube\.com|youtu\.be|spotify\.com|soundcloud\.com|deezer\.com|tiktok\.com)$/.test(site)) return { no: 'This site does not allow downloads. Open the song there, or search for a free one here.' };
     const found = await inLink(url, site).catch(() => []);
     if (!found.length) return { no: 'No sound file found at this link.' };
@@ -223,7 +276,7 @@ const music = {
   async remove({ id }) {
     const n = await getNow(); await songs('readwrite', s => s.delete(id));
     await editLists(ls => { for (const l of ls) l.songs = l.songs.filter(t => t.id !== id || t.url); });      // songs from the web can still be played from there
-    const queue = n.queue.filter(t => t.id !== id); if (n.track?.id === id) { await player({ op: 'pause' }); await setNow({ track: null, playing: false, queue }); } else await setNow({ queue });
+    const queue = n.queue.filter(t => t.id !== id); if (n.track?.id === id) { push({ op: 'pause' }); await player({ op: 'pause' }); await setNow({ track: null, playing: false, queue }); } else await setNow({ queue });
     return {};
   },
 };
@@ -236,6 +289,16 @@ chrome.runtime.onStartup.addListener(() => setNow({ playing: false }));
 
 const doing = {
   music: m => globalThis.sakuraMusic(m),
+  // Asked by tube.js: is this the YouTube tab of the pink player?
+  tube: async (m, tab) => ({ ours: !!tab && tab.id === await tubeTab() }),
+  // The next song in the same page, through YouTube's own player.
+  tubeLoad: async ({ id }, tab) => {
+    if (!tab || tab.id !== await tubeTab() || !/^[\w-]{11}$/.test(id)) return {};
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', args: [id], func: id => { const p = document.getElementById('movie_player'); if (!p?.loadVideoById) return false; p.loadVideoById(id); return true; } });
+    return { ok: !!r?.result };
+  },
+  // Shows that tab, for YouTube's own questions or to watch the video.
+  watch: async () => { const id = await tubeTab(); if (id) { const t = await chrome.tabs.update(id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); } },
   state: async () => ({ ...await chrome.storage.local.get(DEFAULTS), panel: PANEL }),
   // Apps open in the panel on the side of the browser; without one, in a small window. Ctrl+click: normal tab.
   // `go`: a page of that app, such as a YouTube search.

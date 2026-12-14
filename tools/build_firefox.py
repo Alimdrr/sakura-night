@@ -5,7 +5,7 @@ import json, pathlib, shutil, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC, OUT, THEME = ROOT / 'newtab', ROOT / 'firefox', ROOT / 'theme'
-COPY = ['ads.js', 'app.css', 'app.html', 'app.js', 'blocklist.json', 'brave.css', 'brave.js', 'icon128.png', 'newtab.css', 'newtab.html', 'player.js', 'sakura.js', 'select.css', 'typing.js', 'update.js']
+COPY = ['ads.js', 'app.css', 'app.html', 'app.js', 'blocklist.json', 'brave.css', 'brave.js', 'icon128.png', 'newtab.css', 'newtab.html', 'player.js', 'sakura.js', 'select.css', 'tube.js', 'typing.js', 'update.js']
 
 
 def patch(name, *changes):

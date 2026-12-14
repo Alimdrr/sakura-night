@@ -101,13 +101,13 @@
       const bar = (tip, max, step, cls) => { const r = el('input', cls); r.type = 'range'; r.min = 0; r.max = max; r.step = step; r.value = 0; r.title = tip; r.setAttribute('aria-label', tip); return r; };
       const note = text => { pane.querySelector('.note')?.remove(); if (!text) return; const n = el('p', 'note', text); n.setAttribute('role', 'status'); rows.after(n); };
       const title = el('b', '', 'Nothing playing'), artist = el('i'), t0 = el('small', '', '0:00'), t1 = el('small', '', '0:00'), place = bar('Place in the song', 1, .1), loud = bar('Volume', 1, .02, 'vol');
-      const big = key('play', 'Play or pause', async () => { const r = await ask('toggle'); note(r?.no); look(); }, 'big'), loop = key('loop', 'Repeat', async () => { await ask('loop'); look(); }, 'loop');
+      let track = null; const big = key('play', 'Play or pause', async () => { const r = await ask('toggle'); note(r?.no); look(); }, 'big'), loop = key('loop', 'Repeat', async () => { await ask('loop'); look(); }, 'loop');
       const card = el('div', 'now'), line1 = el('div'), keys = el('div', 'keys'); line1.append(t0, place, t1);
-      keys.append(loop, key('prev', 'Previous', async () => { await ask('prev'); look(); }), big, key('next', 'Next', async () => { await ask('next'); look(); }), loud); const face = el('img', 'art'), top = el('div', 'top'), words = el('span'); face.alt = ''; face.hidden = true; let store = ''; artist.addEventListener('click', e => { if (e.isTrusted && store) send({ do: 'app', url: store, full: true }); }); words.append(title, artist); top.append(face, words); card.append(top, line1, keys);
+      keys.append(loop, key('prev', 'Previous', async () => { await ask('prev'); look(); }), big, key('next', 'Next', async () => { await ask('next'); look(); }), loud); const face = el('img', 'art'), top = el('div', 'top'), words = el('span'); face.alt = ''; face.hidden = true; let store = ''; artist.addEventListener('click', e => { if (!e.isTrusted) return; if (track?.preview && store) send({ do: 'watch' }); else if (store) send({ do: 'app', url: store, full: true }); }); words.append(title, artist); top.append(face, words); card.append(top, line1, keys);
       let drag = false, tab = 'mine', kind = 'song', inside = null, list = [], on = '', turn = 0, timer, shown = '';
       const look = async () => {
         const n = await ask('now'); if (panel?.box !== pane || !n || n.error || !('loop' in n)) return;
-        title.textContent = n.track?.name ?? 'Nothing playing'; const pic = n.track?.art ?? ''; if ((face.getAttribute('src') ?? '') !== pic) { if (pic) face.src = pic; else face.removeAttribute('src'); face.hidden = !pic; } store = n.track?.preview ? n.track.page ?? '' : ''; artist.style.cursor = store ? 'pointer' : ''; artist.title = store ? 'Open its page' : ''; artist.textContent = n.track ? [n.track.artist, n.track.preview ? '30 s preview, ' + (/^deezer/.test(n.track.id) ? 'Deezer' : 'Apple Music') : n.track.licence].filter(Boolean).join(' \u00b7 ') : 'Choose a song below';
+        track = n.track; title.textContent = n.track?.name ?? 'Nothing playing'; const pic = n.track?.art ?? ''; if ((face.getAttribute('src') ?? '') !== pic) { if (pic) face.src = pic; else face.removeAttribute('src'); face.hidden = !pic; } store = n.track?.preview ? n.track.page ?? '' : ''; artist.style.cursor = store ? 'pointer' : ''; artist.title = store ? 'Show the YouTube tab' : ''; artist.textContent = n.track ? [n.track.artist, n.track.preview ? { closed: 'YouTube', search: 'finding it on YouTube\u2026', question: 'YouTube has a question: click here', press: 'click here, then play once in the YouTube tab', ad: 'ad on YouTube (click to see it)' }[n.tube] ?? 'YouTube' : n.track.licence].filter(Boolean).join(' \u00b7 ') : 'Choose a song below';
         if (!drag) { place.max = n.length || 1; place.value = n.at || 0; t0.textContent = mmss(n.at); } t1.textContent = mmss(n.length); if (root.activeElement !== loud) loud.value = n.volume;
         if (shown !== String(n.playing)) { shown = String(n.playing); big.replaceChildren(icon(n.playing ? 'pause' : 'play')); }
         loop.className = 'loop ' + (n.loop === 'off' ? 'no' : 'on') + (n.loop === 'one' ? ' one' : ''); loop.title = { all: 'Repeat: everything', one: 'Repeat: this song', off: 'Repeat: off' }[n.loop]; loop.setAttribute('aria-label', loop.title);
@@ -122,8 +122,8 @@
         const r = el('div', 'song' + (t.id === on ? ' on' : '')), b = el('button'), name = el('span', 'name', t.name); r.song = t.id; b.type = 'button'; b.title = 'Play ' + t.name;
         const under = [t.artist, t.licence].filter(Boolean).join(' \u00b7 '); if (under) name.append(el('span', '', under));
         if (t.art) { const pic = el('img', 'art'); pic.alt = ''; pic.src = t.art; b.append(pic, name); } else b.append(icon('play'), name); if (t.length) b.append(el('small', '', mmss(t.length)));
-        b.addEventListener('click', async e => { if (!e.isTrusted) return; note(); if (t.preview && !t.url) return youtube(t.name + ' ' + t.artist); const a = await ask('play', { track: t, queue: list.filter(x => !x.preview || x.url) }); note(a?.no ?? (a?.error ? 'This one could not be played.' : t.preview ? 'This is a 30-second preview. For the full song, press the YouTube button.' : '')); look(); });
-        const whole = t.preview ? [key('tube', 'Full song on YouTube', () => youtube(t.name + ' ' + t.artist))] : [];
+        b.addEventListener('click', async e => { if (!e.isTrusted) return; note(); const a = await ask('play', { track: t, queue: list }); note(a?.no ?? (a?.error ? 'This one could not be played.' : '')); look(); });
+        const whole = t.preview ? [key('tube', 'Other versions on YouTube', () => youtube(t.name + ' ' + t.artist))] : [];
         if (inside) {
           r.append(b, ...whole, key('up', 'Move up', async () => { const i = list.indexOf(t); if (i > 0) { await ask('listMove', { id: inside, song: t.id, to: i - 1 }); fill(true); } }), key('less', 'Take out of this playlist', async () => { await ask('listFlip', { id: inside, track: t }); fill(true); }));
           return r;
@@ -174,11 +174,11 @@
         const text = input.value.trim(), links = [...new Set(text.match(/https?:\/\/\S+/gi) ?? [])].slice(0, 20);
         if (links.length) {
           list = []; rows.replaceChildren(line('downloads', links.length === 1 ? 'Download this link' : 'Download these ' + links.length + ' links', '', async () => {
-            const into = tab === 'lists' ? inside : null; let n = 0, bad = '';
-            for (const [i, url] of links.entries()) { rows.replaceChildren(el('p', '', 'Downloading\u2026' + (links.length > 1 ? ' ' + (i + 1) + ' of ' + links.length : ''))); const a = await ask('link', { url, list: into }); a?.ok ? n += a.n : bad = a?.no ?? 'The download did not work.'; }
+            const into = tab === 'lists' ? inside : null; let n = 0, bad = '', watch = 0;
+            for (const [i, url] of links.entries()) { rows.replaceChildren(el('p', '', 'Downloading\u2026' + (links.length > 1 ? ' ' + (i + 1) + ' of ' + links.length : ''))); const a = await ask('link', { url, list: into }); if (a?.track) { await ask('play', { track: a.track, queue: [a.track] }); watch++; } a?.ok ? n += a.n : bad = a?.no ?? 'The download did not work.'; }
             if (panel?.box !== pane) return;
             if (into && tab === 'lists') { input.value = ''; fill(); } else if (n) pick('mine'); else rows.replaceChildren();
-            note((n ? n + (n === 1 ? ' song' : ' songs') + (into ? ' added to this playlist. ' : ' downloaded: in My music and in Downloads/Sakura Music. ') : '') + bad);
+            n -= watch; note((watch ? 'Playing on YouTube. To keep a YouTube link, paste it inside a playlist. ' : '') + (n > 0 ? n + (n === 1 ? ' song' : ' songs') + (into ? ' added to this playlist. ' : ' downloaded: in My music and in Downloads/Sakura Music. ') : '') + bad);
           })); return;
         }
         if (tab === 'lists') return fillLists(stay);
