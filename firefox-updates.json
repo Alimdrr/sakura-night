@@ -1,1 +1,18 @@
-{"addons": {"sakura-night@alimdrr.github.io": {"updates": []}}}
+{
+  "addons": {
+    "sakura-night@alimdrr.github.io": {
+      "updates": [
+        {
+          "version": "1.7.0",
+          "update_link": "https://raw.githubusercontent.com/Alimdrr/sakura-night/main/sakura-night-firefox.xpi",
+          "update_hash": "sha256:409aa459d9f30a7f2987bf8bd808a68f56736296d2fab2373d0655b1558d7b73",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "140.0"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

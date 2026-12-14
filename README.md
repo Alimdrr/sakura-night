@@ -54,12 +54,15 @@ Il faut choisir `theme` et `newtab` eux-mêmes, pas le grand dossier qui les con
 
 Firefox 140 ou plus récent, sur ordinateur. Une seule extension contient tout : couleurs, nouvel onglet, barre latérale, bloqueur de publicités et bruit de touches.
 
-1. Télécharger ce fichier : **[sakura-night-firefox.xpi](https://github.com/Alimdrr/sakura-night/raw/main/sakura-night-firefox.xpi)**. Si Firefox affiche un message d'erreur, faire un clic droit sur le lien, puis **Enregistrer la cible du lien sous**.
-2. Dans Firefox, écrire `about:debugging#/runtime/this-firefox` dans la barre d'adresse et appuyer sur Entrée.
-3. Cliquer sur **Charger un module complémentaire temporaire** et choisir le fichier téléchargé.
-4. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
+1. Dans Firefox, cliquer sur ce lien : **[installer Sakura Night](https://raw.githubusercontent.com/Alimdrr/sakura-night/main/sakura-night-firefox.xpi)**.
+2. Si Firefox demande d'autoriser le site, cliquer sur **Continuer vers l'installation**, puis sur **Ajouter**.
+3. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
 
-**À savoir :** Firefox enlève cette extension quand on le ferme, car elle n'est pas encore signée par Mozilla. Il faut alors refaire les étapes 2 et 3.
+L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt.
+
+**Si le fichier se télécharge au lieu de s'installer :** le faire glisser dans la fenêtre de Firefox, puis cliquer sur **Ajouter**.
+
+**Enlever :** ouvrir `about:addons`, puis **Supprimer** dans le menu de l'extension.
 
 **Différence avec Chrome :** Firefox interdit aux extensions d'ouvrir ses propres pages (paramètres, mots de passe…). La barre copie donc leur adresse, à coller dans la barre d'adresse.
 
