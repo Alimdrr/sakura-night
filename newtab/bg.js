@@ -4,7 +4,8 @@ const DEFAULTS = { adblock: true, sound: true, rail: true, pinned: false, allow:
   { name: 'Spotify', url: 'https://open.spotify.com/' }, { name: 'YouTube', url: 'https://www.youtube.com/' },
   { name: 'Twitch', url: 'https://www.twitch.tv/' }, { name: 'ChatGPT', url: 'https://chatgpt.com/' },
   { name: 'Claude', url: 'https://claude.ai/' }, { name: 'Gmail', url: 'https://mail.google.com/' } ] };
-const PAGES = { history: 'chrome://history/', bookmarks: 'chrome://bookmarks/', downloads: 'chrome://downloads/', extensions: 'chrome://extensions/', settings: 'chrome://settings/' };
+const PAGES = { history: 'chrome://history/', bookmarks: 'chrome://bookmarks/', downloads: 'chrome://downloads/', extensions: 'chrome://extensions/', settings: 'chrome://settings/',
+  passwords: 'chrome://password-manager/passwords', clear: 'chrome://settings/clearBrowserData', look: 'chrome://settings/appearance', privacy: 'chrome://settings/privacy' };
 const REST = 10 * 60 * 1000;                 // tabs used in the last 10 minutes are never put to sleep
 const host = url => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
 
@@ -25,19 +26,50 @@ chrome.runtime.onInstalled.addListener(async () => { await chrome.storage.local.
 chrome.runtime.onStartup.addListener(applyAds);
 chrome.storage.onChanged.addListener(c => { if (c.adblock || c.allow) applyAds(); });
 
+const size = n => n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : n < 1e9 ? (n / 1e6).toFixed(1) + ' MB' : (n / 1e9).toFixed(1) + ' GB';
+// A small window over the page, right beside the side bar. One per app, so music keeps playing.
+async function little(key, url, width, tab) {
+  const { small = {} } = await chrome.storage.session.get('small');
+  const win = tab ? await chrome.windows.get(tab.windowId) : await chrome.windows.getLastFocused();
+  const inW = tab?.width || win.width, inH = tab?.height || win.height, edge = Math.max(0, Math.round((win.width - inW) / 2));
+  const place = { left: win.left + edge + 56, top: win.top + win.height - inH - edge + 6, width: Math.min(width, inW - 70), height: Math.min(820, inH - 12) };
+  if (small[key] && await chrome.windows.update(small[key], { state: 'normal', focused: true }).catch(() => null)) { await chrome.windows.update(small[key], place); return; }
+  const made = await chrome.windows.create({ url, type: 'popup', focused: true, ...place });
+  await chrome.windows.update(made.id, place).catch(() => {});   // the browser may open it at the size of the last window
+  await chrome.storage.session.set({ small: { ...small, [key]: made.id } });
+}
+
 const doing = {
   state: () => chrome.storage.local.get(DEFAULTS),
-  // Chat and music open in a slim window beside this one; a second click brings it back.
-  async app({ url, full }, tab) {
-    const site = host(url);
-    if (!site) return;
-    const found = (await chrome.tabs.query({})).find(t => host(t.url) === site && t.id !== tab?.id);
-    if (found) { await chrome.tabs.update(found.id, { active: true }); await chrome.windows.update(found.windowId, { focused: true }); return; }
-    if (full) { await chrome.tabs.create({ url }); return; }
-    const win = await chrome.windows.getLastFocused();
-    await chrome.windows.create({ url, type: 'popup', width: 460, height: Math.max(500, win.height ?? 800), left: Math.max(0, (win.left ?? 0) + 60), top: Math.max(0, win.top ?? 0) });
+  // Chat and music open in a small window next to the side bar; a second click brings it back. Ctrl+click: normal tab.
+  app: ({ url, full }, tab) => host(url) && (full ? chrome.tabs.create({ url }) : little(host(url), url, 460, tab)),
+  page: ({ page }, tab) => Object.hasOwn(PAGES, page) && little(page, PAGES[page], 760, tab),
+  open: ({ url }) => host(url) && chrome.tabs.create({ url }),
+  // Short lists for the panel beside the bar. They are read when the panel is opened and kept nowhere.
+  async list({ what, text }) {
+    const find = String(text ?? '').slice(0, 100).toLowerCase();
+    if (what === 'history') {
+      const rows = await chrome.history.search({ text: find, maxResults: 80, startTime: find ? 0 : Date.now() - 7 * 864e5 });
+      return { rows: rows.filter(r => host(r.url)).map(r => ({ name: r.title || r.url, url: r.url, note: host(r.url), at: r.lastVisitTime })) };
+    }
+    if (what === 'bookmarks') {
+      const rows = [];
+      (function walk(list, folder) {
+        for (const b of list) {
+          if (b.children) walk(b.children, b.title || folder);
+          else if (host(b.url) && (b.title + ' ' + b.url).toLowerCase().includes(find)) rows.push({ name: b.title || b.url, url: b.url, note: host(b.url), group: folder });
+        }
+      })(await chrome.bookmarks.getTree(), '');
+      return { rows: rows.slice(0, 300) };
+    }
+    if (what === 'downloads') {
+      const rows = await chrome.downloads.search({ orderBy: ['-startTime'], limit: 60, ...(find && { query: [find] }) });
+      return { rows: rows.filter(d => d.filename).map(d => ({ id: d.id, name: d.filename.split(/[\\/]/).pop(), at: Date.parse(d.startTime), gone: !d.exists || d.state === 'interrupted',
+        note: d.state === 'in_progress' ? 'downloading' : d.state === 'interrupted' ? 'stopped' : !d.exists ? 'deleted' : size(d.fileSize) })) };
+    }
+    return { rows: [] };
   },
-  page: ({ page }) => PAGES[page] && chrome.tabs.create({ url: PAGES[page] }),
+  show: ({ id }) => Number.isInteger(id) && chrome.downloads.show(id),
   async rest() {
     const tabs = await chrome.tabs.query({ active: false, pinned: false, discarded: false, audible: false });
     const idle = tabs.filter(t => host(t.url) && Date.now() - (t.lastAccessed ?? Date.now()) > REST);
@@ -60,6 +92,11 @@ async function pinkOpenTabs() {
     chrome.scripting.insertCSS({ target: { tabId: t.id, allFrames: true }, files: ['select.css'], origin: 'USER' }).catch(() => {});   // pages Chrome protects refuse it
 }
 chrome.runtime.onInstalled.addListener(pinkOpenTabs);
+// The side bar in tabs that are already open stops answering when the add-on changes: put a fresh one there.
+chrome.runtime.onInstalled.addListener(async () => {
+  for (const t of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'], discarded: false }))
+    chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['rail.js'] }).catch(() => {});
+});
 // Switching versions leaves the browser's plain page in new tabs: bring the sakura one back.
 chrome.runtime.onInstalled.addListener(async () => {
   for (const t of await chrome.tabs.query({}))
