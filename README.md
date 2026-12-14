@@ -60,7 +60,7 @@ Firefox 140 ou plus récent, sur ordinateur. Une seule extension contient tout :
 2. Faire glisser le fichier téléchargé dans la fenêtre de Firefox, puis cliquer sur **Ajouter**.
 3. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
 
-L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt. Le lecteur de musique et le panneau des applications arrivent avec la version 1.12.2, en attente de signature.
+L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt. Le lecteur de musique et le panneau des applications arrivent avec la version 1.13.0, en attente de signature.
 
 **Enlever :** ouvrir `about:addons`, puis **Supprimer** dans le menu de l'extension.
 

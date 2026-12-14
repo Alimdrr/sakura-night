@@ -78,7 +78,9 @@ const player = async m => {
   }
   return chrome.runtime.sendMessage({ to: 'player', ...m });
 };
-const NOW = { track: null, queue: [], playing: false, at: 0, volume: .8, loop: 'all' };
+const NOW = { track: null, queue: [], playing: false, at: 0, volume: .8, loop: 'all', mix: false, plain: [] };      // mix: shuffled; plain: the songs in their own order
+const shuffled = list => { const q = [...list]; for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } return q; };
+const mixed = (track, list) => [...list.filter(t => t.id === track.id).slice(0, 1), ...shuffled(list.filter(t => t.id !== track.id))];
 const getNow = async () => ({ ...NOW, ...(await chrome.storage.local.get('now')).now });
 const setNow = async more => { const now = { ...await getNow(), ...more }; await chrome.storage.local.set({ now }); return now; };
 const light = ({ id, name, artist, url, page, licence, length, saved, art, preview, video }) => ({ ...(/^[\w-]{11}$/.test(video) && { video }), ...(/^data:image\//.test(art) && art.length < 16000 && { art }), ...(preview && { preview: true }), id: String(id), name: String(name).slice(0, 160), artist: String(artist ?? '').slice(0, 100), url, page, licence, length, saved: !!saved });
@@ -150,6 +152,10 @@ const step = async (by, ended) => {
   if (ended && n.loop === 'one') return start(n.track);
   const i = n.queue.findIndex(t => t.id === n.track.id) + by, last = n.queue.length;
   if (!last || (ended && n.loop === 'off' && i >= last)) { await setNow({ playing: false, at: 0 }); return {}; }
+  if (n.mix && i >= last && last > 1) {      // all played: a new order, not starting with the song that just ended
+    const q = shuffled(n.plain.length ? n.plain : n.queue); if (q[0].id === n.track.id) q.push(q.shift());
+    return start(q[0], q);
+  }
   return start(n.queue[(i + last) % last]);
 };
 const keep = async (track, blob) => { await songs('readwrite', s => s.put({ ...track, saved: true, size: blob.size, added: Date.now(), blob })); return { ok: true }; };
@@ -218,7 +224,7 @@ const findSong = async (text, page = 0) => {
   return { more: !!deezer.more, rows: await Promise.all(rows.map(async t => light({ ...t, licence: '', preview: true, art: await cover(t.pic ?? '') }))) };
 };
 const music = {
-  async now() { const n = await getNow(); if (n.track?.preview) return { ...n, queue: undefined, tube: tube?.port ? tube.status : await tubeTab() ? 'search' : 'closed', at: tube?.at ?? 0, length: tube?.length || n.track.length, playing: !!tube?.playing }; const p = await player({ op: 'now' }); return { ...n, queue: undefined, ...(p?.loaded ? { at: p.at, length: p.length || n.track?.length, playing: p.playing } : { playing: false, length: n.track?.length }) }; },
+  async now() { const n = { ...await getNow(), plain: undefined }; if (n.track?.preview) return { ...n, queue: undefined, tube: tube?.port ? tube.status : await tubeTab() ? 'search' : 'closed', at: tube?.at ?? 0, length: tube?.length || n.track.length, playing: !!tube?.playing }; const p = await player({ op: 'now' }); return { ...n, queue: undefined, ...(p?.loaded ? { at: p.at, length: p.length || n.track?.length, playing: p.playing } : { playing: false, length: n.track?.length }) }; },
   async list() { return { rows: (await songs('readonly', s => s.getAll())).sort((a, b) => b.added - a.added).map(s => ({ ...light(s), size: s.size })) }; },
   // Free-to-use music and sounds from Openverse. Only the words typed here are sent.
   async find({ text, kind, page }) {
@@ -228,7 +234,16 @@ const music = {
     const have = new Set((await songs('readonly', s => s.getAllKeys())));
     return { rows: (await r.json()).results.filter(a => /^https:/.test(a.url)).map(a => light({ id: a.id, name: a.title || 'Untitled', artist: a.creator, url: a.url, page: a.foreign_landing_url, licence: /^(cc0|pdm)$/.test(a.license) ? 'free' : 'CC ' + a.license.toUpperCase(), length: a.duration / 1000, saved: have.has(a.id) })) };
   },
-  play: ({ track, queue }) => start(light(track), queue.slice(0, 300).map(light)),
+  // Without a track: the first song, or any one when shuffled. `mix` turns shuffle on.
+  async play({ track, queue, mix }) {
+    const plain = queue.slice(0, 300).map(light), on = mix === true || (await getNow()).mix; if (!track && !plain.length) return {};
+    const first = track ? light(track) : plain[on ? Math.floor(Math.random() * plain.length) : 0];
+    await setNow({ mix: on, plain }); return start(first, on ? mixed(first, plain) : plain);
+  },
+  async shuffle() {
+    const n = await getNow(), mix = !n.mix, plain = n.plain.length ? n.plain : n.queue;
+    await setNow({ mix, plain, queue: mix && n.track ? mixed(n.track, plain) : plain }); return { mix };
+  },
   async toggle() {
     const n = await getNow(); if (!n.track) return {};
     if (n.track.preview) { if (!tube?.port || tube.status === 'search') return startTube(n.track);
@@ -296,7 +311,7 @@ const music = {
   async remove({ id }) {
     const n = await getNow(); await songs('readwrite', s => s.delete(id));
     await editLists(ls => { for (const l of ls) l.songs = l.songs.filter(t => t.id !== id || t.url); });      // songs from the web can still be played from there
-    const queue = n.queue.filter(t => t.id !== id); if (n.track?.id === id) { push({ op: 'pause' }); await player({ op: 'pause' }); await setNow({ track: null, playing: false, queue }); } else await setNow({ queue });
+    const queue = n.queue.filter(t => t.id !== id); await setNow({ plain: n.plain.filter(t => t.id !== id) }); if (n.track?.id === id) { push({ op: 'pause' }); await player({ op: 'pause' }); await setNow({ track: null, playing: false, queue }); } else await setNow({ queue });
     return {};
   },
 };

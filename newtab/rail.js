@@ -70,7 +70,7 @@
   .menu{margin:2px 4px 8px 30px;padding:4px;border-radius:10px;background:#2a1136;border:1px solid rgba(255,130,190,.4)} .menu button{min-height:30px;padding:4px 8px} .menu form,.head{display:flex;gap:6px;align-items:center}
   .menu input{margin:2px 0;flex:1;min-width:0} .menu form button{width:auto;background:#b0447a;color:#fff;justify-content:center;padding:4px 12px}
   .head{margin:0 12px 8px;flex:none} .head input{margin:0;flex:1;min-width:0;font-weight:600} .head button{width:34px;height:34px}
-  .head .go{width:auto;padding:0 12px;display:flex;gap:6px;background:#b0447a;color:#fff} .head .go svg{width:16px;height:16px}
+  .head .go{width:auto;padding:0 12px;display:flex;gap:6px;background:#b0447a;color:#fff} .head .go svg{width:16px;height:16px} .head .go.soft{background:rgba(255,122,184,.16)}
   .song .sure{width:auto;padding:0 8px;background:#b0447a;color:#fff}
   .art{width:38px;height:38px;border-radius:6px;object-fit:cover;flex:none;background:rgba(255,130,190,.15)} .now .top{gap:10px} .now .top .art{width:46px;height:46px} .now .top>span{min-width:0;flex:1} .now .top .art[hidden]{display:none}
   .note{margin:0;padding:8px 14px;background:rgba(255,110,180,.16);color:#ffe1ee;flex:none}
@@ -101,9 +101,9 @@
       const bar = (tip, max, step, cls) => { const r = el('input', cls); r.type = 'range'; r.min = 0; r.max = max; r.step = step; r.value = 0; r.title = tip; r.setAttribute('aria-label', tip); return r; };
       const note = text => { pane.querySelector('.note')?.remove(); if (!text) return; const n = el('p', 'note', text); n.setAttribute('role', 'status'); rows.after(n); };
       const title = el('b', '', 'Nothing playing'), artist = el('i'), t0 = el('small', '', '0:00'), t1 = el('small', '', '0:00'), place = bar('Place in the song', 1, .1), loud = bar('Volume', 1, .02, 'vol');
-      let track = null; const big = key('play', 'Play or pause', async () => { const r = await ask('toggle'); note(r?.no); look(); }, 'big'), loop = key('loop', 'Repeat', async () => { await ask('loop'); look(); }, 'loop');
+      let track = null; const big = key('play', 'Play or pause', async () => { const r = await ask('toggle'); note(r?.no); look(); }, 'big'), loop = key('loop', 'Repeat', async () => { await ask('loop'); look(); }, 'loop'), mix = key('shuffle', 'Shuffle', async () => { await ask('shuffle'); look(); }, 'mix');
       const card = el('div', 'now'), line1 = el('div'), keys = el('div', 'keys'); line1.append(t0, place, t1);
-      keys.append(loop, key('prev', 'Previous', async () => { await ask('prev'); look(); }), big, key('next', 'Next', async () => { await ask('next'); look(); }), loud); const face = el('img', 'art'), top = el('div', 'top'), words = el('span'); face.alt = ''; face.hidden = true; let store = ''; artist.addEventListener('click', e => { if (!e.isTrusted) return; if (track?.preview && store) send({ do: 'watch' }); else if (store) send({ do: 'app', url: store, full: true }); }); words.append(title, artist); top.append(face, words); card.append(top, line1, keys);
+      keys.append(mix, loop, key('prev', 'Previous', async () => { await ask('prev'); look(); }), big, key('next', 'Next', async () => { await ask('next'); look(); }), loud); const face = el('img', 'art'), top = el('div', 'top'), words = el('span'); face.alt = ''; face.hidden = true; let store = ''; artist.addEventListener('click', e => { if (!e.isTrusted) return; if (track?.preview && store) send({ do: 'watch' }); else if (store) send({ do: 'app', url: store, full: true }); }); words.append(title, artist); top.append(face, words); card.append(top, line1, keys);
       let drag = false, tab = 'mine', kind = 'song', inside = null, list = [], on = '', turn = 0, timer, shown = '';
       const look = async () => {
         const n = await ask('now'); if (panel?.box !== pane || !n || n.error || !('loop' in n)) return;
@@ -111,6 +111,7 @@
         if (!drag) { place.max = n.length || 1; place.value = n.at || 0; t0.textContent = mmss(n.at); } t1.textContent = mmss(n.length); if (root.activeElement !== loud) loud.value = n.volume;
         if (shown !== String(n.playing)) { shown = String(n.playing); big.replaceChildren(icon(n.playing ? 'pause' : 'play')); }
         loop.className = 'loop ' + (n.loop === 'off' ? 'no' : 'on') + (n.loop === 'one' ? ' one' : ''); loop.title = { all: 'Repeat: everything', one: 'Repeat: this song', off: 'Repeat: off' }[n.loop]; loop.setAttribute('aria-label', loop.title);
+        mix.className = 'mix ' + (n.mix ? 'on' : 'no'); mix.title = 'Shuffle: ' + (n.mix ? 'on' : 'off'); mix.setAttribute('aria-label', mix.title); mix.setAttribute('aria-pressed', !!n.mix);
         if (on !== (n.track?.id ?? '')) { on = n.track?.id ?? ''; for (const r of rows.querySelectorAll('.song')) r.classList.toggle('on', r.song === on); }
       };
       place.addEventListener('input', () => { drag = true; t0.textContent = mmss(+place.value); });
@@ -143,12 +144,11 @@
       const listRow = l => {
         const r = el('div', 'song'), b = line('list', l.name, l.songs.length + (l.songs.length === 1 ? ' song' : ' songs'), () => { inside = l.id; fill(); });
         const del = key('trash', 'Delete this playlist', async k => { if (!k.classList.contains('sure')) { k.className = 'sure'; k.textContent = 'Delete?'; return; } await ask('listDelete', { id: l.id }); fill(); });
-        r.append(b, key('play', 'Play ' + l.name, () => playAll(l.songs)), del); return r;
+        r.append(b, key('shuffle', 'Shuffle ' + l.name, () => playAll(l.songs, true)), key('play', 'Play ' + l.name, () => playAll(l.songs)), del); return r;
       };
       const playAll = async (songs, mix) => {
         if (!songs.length) return note('This playlist is empty. Add songs with the playlist button next to them.');
-        const q = [...songs]; if (mix) for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
-        const a = await ask('play', { track: q[0], queue: q }); note(a?.no ?? (a?.error ? 'This one could not be played.' : '')); look();
+        const a = await ask('play', { queue: songs, mix }); note(a?.no ?? (a?.error ? 'This one could not be played.' : '')); look();
       };
       const head = el('div', 'head');
       // Playlists tab: all of them, or the songs of one.
@@ -158,8 +158,9 @@
         const name = el('input'); name.maxLength = 60; list = l ? l.songs : []; input.style.display = l ? '' : 'none';
         if (l) {
           name.value = l.name; name.setAttribute('aria-label', 'Name of the playlist'); name.addEventListener('change', () => ask('listName', { id: l.id, name: name.value }));
+          const any = el('button', 'go soft', 'Shuffle'); any.type = 'button'; any.title = 'Play in a random order'; any.prepend(icon('shuffle')); any.addEventListener('click', e => { if (e.isTrusted) playAll(list, true); });
           const all = el('button', 'go', 'Play'); all.type = 'button'; all.prepend(icon('play')); all.addEventListener('click', e => { if (e.isTrusted) playAll(list); });
-          head.replaceChildren(key('back', 'All playlists', () => { inside = null; note(); fill(); }), name, key('shuffle', 'Shuffle', () => playAll(list, true)), all);
+          head.replaceChildren(key('back', 'All playlists', () => { inside = null; note(); fill(); }), name, any, all);
           rows.replaceChildren(...(list.length ? list.map(row) : [el('p', '', 'This playlist is empty. Paste links above, or use the playlist button next to a song in My music or Find.')]));
         } else {
           const make = el('button', 'go', 'Create'), add = async () => { const n = name.value.trim(); if (!n) return name.focus(); const a = await ask('listNew', { name: n }); inside = a?.id ?? null; fill(); };
