@@ -8,7 +8,7 @@ html:root {
 html { background: #03040b !important; }
 html body { background: transparent !important; }
 #sakura-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: .85; }
-#sakura-veil { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(5,3,12,.86), rgba(5,3,12,.72) 58%, rgba(5,3,12,.45)); }
+#sakura-veil { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(5,3,12,.9), rgba(5,3,12,.82) 58%, rgba(5,3,12,.62)); }
 ::selection { background: #ff8cc8; color: #1c0a24; }
 html { scrollbar-color: #7d3f66 transparent; }
 .vscroll-thumb { background: #b86a98 !important; }

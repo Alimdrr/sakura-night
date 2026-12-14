@@ -22,6 +22,8 @@
 
 - Arbre, lac, lune, pétales et décor générés par le code, sans image de fond.
 - Des dizaines de milliers de caractères affichés en temps réel.
+- Une journée complète en 6 minutes : lever du soleil, plein jour, coucher du soleil, nuit étoilée.
+- Un petit samouraï et son chat : il s'entraîne et mange le jour, dort la nuit, et vit chaque jour une aventure différente (suivre un papillon, pêcher, jouer avec un cerf-volant, jouer de la flûte, balayer les pétales).
 - Densité, vent, pétales et vitesse réglables.
 - Compatible avec Lively Wallpaper et Wallpaper Engine.
 
@@ -33,8 +35,8 @@
 
 Environ 2 minutes, sans compte GitHub.
 
-1. En haut de cette page, cliquer sur le bouton vert **Code**, puis sur **Download ZIP**.
-2. Faire un clic droit sur le fichier ZIP, choisir **Extraire tout**, puis ranger le dossier à un endroit définitif (par exemple Documents). Chrome lit l'extension depuis ce dossier : s'il est supprimé, elle ne fonctionne plus.
+1. Cliquer sur ce lien : **[télécharger Sakura Night](https://github.com/Alimdrr/sakura-night/archive/refs/heads/main.zip)**. Un fichier `sakura-night-main.zip` arrive dans les téléchargements (un ZIP est un dossier compressé en un seul fichier).
+2. Ouvrir le dossier Téléchargements, faire un clic droit sur ce fichier, choisir **Extraire tout**, puis **Extraire**. Ranger le dossier obtenu à un endroit définitif (par exemple Documents). Chrome lit l'extension depuis ce dossier : s'il est supprimé, elle ne fonctionne plus.
 3. Dans Chrome, écrire `chrome://extensions` dans la barre d'adresse et appuyer sur Entrée.
 4. Activer le **mode développeur**, en haut à droite.
 5. Cliquer sur **Charger l'extension non empaquetée** et choisir le dossier `theme` : les onglets et la barre d'outils passent en prune et rose.

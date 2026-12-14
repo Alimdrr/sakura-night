@@ -30,8 +30,9 @@
     seed: Math.round(num('seed', 1337)),
     debug: num('debug', 0) !== 0,
     scale: clamp(num('scale', 100), 40, 100) / 100,
-    cycle: clamp(num('cycle', 300), 20, 7200), // seconds for one night-dawn-night cycle
-    tod: clamp(num('tod', 0), 0, 1),           // where in the cycle to start (0..1)
+    cycle: clamp(num('cycle', 360), 20, 7200), // seconds for one full day and night
+    tod: clamp(num('tod', 0), 0, 1),           // where in the cycle to start (0 = sunrise, 0.3 = midday, 0.58 = sunset, 0.8 = deep night)
+    adv: clamp(Math.round(num('adv', 0)), 0, 5), // 1..5 = always the same adventure, 0 = a new one every day
   };
 
   const canvas = document.getElementById('sakura-bg') || document.getElementById('c');
@@ -76,7 +77,7 @@
   const barkRamp = ramp([[0, '#0b0408'], [0.15, '#1d0812'], [0.3, '#360c1f'], [0.46, '#561431'], [0.6, '#7e1f47'], [0.74, '#b23266'], [0.87, '#e8609a'], [1, '#ffaed0']]);
 
   // ------------------------------------------------------------------ glyph atlas
-  const GLYPHS = Array.from(" .,'`:;-_~^\"=+*!|/\\()<>[]{}ivxocsnuaeO08&%$#@BWMH·•°✿❀❁✾❃✽✦✧❋∙´‘’♥zZ").concat(['P1', 'P2', 'P3', 'BLK']);
+  const GLYPHS = Array.from(" .,'`:;-_~^\"=+*!|/\\()<>[]{}ivxocsnuaeO08&%$#@BWMH·•°✿❀❁✾❃✽✦✧❋∙´‘’♥zZ♪♫").concat(['P1', 'P2', 'P3', 'BLK']);
   const GI = {}; GLYPHS.forEach((g, i) => { GI[g] = i; });
   const ATLAS_COLS = 16, CELL = 64, ATLAS_ROWS = Math.ceil(GLYPHS.length / ATLAS_COLS);
   function buildAtlas() {
@@ -498,9 +499,9 @@
         const starP = yN < hz - 0.06 ? 0.0045 * (1 - yN / (hz - 0.06)) : 0;
         if (h < starP) {
           const k = 0.55 + 0.45 * h2;
-          put(i, pick(['·', '✦', '+', '*', '.', '✧', '·'], h2), 0.8 + 0.5 * ih(c, r, 11), 0.85 * k, 0.8 * k, 1.0 * k, 0.9, 0.85, ih(c, r, 10) * 6.28, 0, 1, -1e9, 0);
+          put(i, pick(['·', '✦', '+', '*', '.', '✧', '·'], h2), 0.8 + 0.5 * ih(c, r, 11), 0.85 * k, 0.8 * k, 1.0 * k, 0.9, 0.85, ih(c, r, 10) * 6.28, -9, 1, -1e9, 0);
         } else if (h < 0.02) {
-          put(i, pick(['.', '`', "'", ','], h2), 1, 0.13, 0.1, 0.24, 0.3, 0.35, h2 * 6.28, 0, 1, -1e9, 0);
+          put(i, pick(['.', '`', "'", ','], h2), 1, 0.13, 0.1, 0.24, 0.3, 0.35, h2 * 6.28, -9, 1, -1e9, 0);
         }
       }
     }
@@ -677,7 +678,7 @@ layout(location=3) in vec4 aN; // flex,phase,shim,kind
 layout(location=4) in vec2 aR; // rot, flipX
 uniform vec2 uRes; uniform float uCell; uniform float uSway; uniform float uLean; uniform float uGust;
 uniform vec4 uWs; uniform vec4 uWc; uniform vec2 uMs; uniform vec2 uMc; uniform vec2 uCloud;
-uniform vec4 uLight; uniform float uGlobal; uniform vec2 uAtlas; uniform vec2 uCam; uniform float uZoom; uniform float uPar; uniform float uBlurAdd; uniform float uRipple; uniform float uBreath; uniform vec2 uBasePt; uniform vec3 uMoonOff;
+uniform vec4 uLight; uniform float uGlobal; uniform vec2 uAtlas; uniform vec2 uCam; uniform float uZoom; uniform float uPar; uniform float uBlurAdd; uniform float uRipple; uniform float uBreath; uniform vec2 uBasePt; uniform vec3 uMoonOff; uniform float uDay; uniform float uSun; uniform vec4 uWash;
 out vec2 vUV; out vec4 vCol; out float vBias;
 void main(){
   vec2 p = aA.xy; float flex = aN.x, ph = aN.y, shim = aN.z, kind = aN.w;
@@ -741,7 +742,13 @@ void main(){
   float idx = aA.z;
   vec2 cell = vec2(mod(idx, uAtlas.x), floor(idx / uAtlas.x));
   vUV = (cell + aCorner + 0.5) / uAtlas;
-  vCol = vec4(aC.rgb * bright, alpha);
+  vec3 rgb = aC.rgb * bright;
+  if (kind > 6.5) rgb = mix(rgb, vec3(1.18,0.86,0.5) + rgb*vec3(0.42,0.34,0.2), uSun);           // by day the same disc is the sun
+  else if (kind > 0.5 && kind < 1.5 && shim < -5.0) alpha *= 1.0 - uDay;                        // stars
+  else { float l = max(aC.r, max(aC.g, aC.b)); rgb = mix(rgb * (1.0 + 0.12*uDay), uWash.rgb * (0.72 + 0.95*l), uWash.a * uDay);
+    if (kind < 0.5 && shim > 0.0) rgb = mix(rgb, vec3(1.12,0.62,0.82) * (0.66 + 0.5*l), 0.6*uDay);  // the canopy fills out in daylight
+    else if (kind < 1.5 && uWash.a < 0.01) rgb = rgb * (1.0 + 0.45*uDay) + vec3(0.11,0.065,0.085) * aC.a * uDay; }
+  vCol = vec4(rgb, alpha);
 }`;
   const FS_GLYPH = `#version 300 es
 precision mediump float;
@@ -757,23 +764,26 @@ float fbm(vec2 p){ float s=0.0, a=0.5; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p
   const FS_BG = `#version 300 es
 precision highp float;
 in vec2 vUV; out vec4 o;
-uniform vec2 uRes; uniform float uU; uniform vec2 uTree; uniform vec2 uBase; uniform float uWater; uniform vec3 uMoon; uniform vec2 uFog; uniform float uPulse; uniform float uRay; uniform float uDawn; uniform float uMoonI;
+uniform vec2 uRes; uniform float uU; uniform vec2 uTree; uniform vec2 uBase; uniform float uWater; uniform vec3 uMoon; uniform vec2 uFog; uniform float uPulse; uniform float uRay; uniform float uDawn; uniform float uMoonI; uniform float uDay;
 ${NOISE_GLSL}
 vec3 sky(vec2 p){
   float t = p.y / uRes.y;
   vec3 col = mix(vec3(0.004,0.003,0.012), vec3(0.014,0.008,0.03), smoothstep(0.0, 0.6, t));
   col = mix(col, vec3(0.06,0.018,0.07), smoothstep(0.5, 0.88, t));
+  vec3 dayc = mix(vec3(0.17,0.34,0.66), vec3(0.40,0.58,0.86), smoothstep(0.0, 0.42, t));
+  dayc = mix(dayc, vec3(0.93,0.76,0.82), smoothstep(0.30, 0.66, t));
+  col = mix(col, dayc, uDay);
   vec2 dm = (p - uMoon.xy) / uRes.y; float rm = length(dm);
-  col += vec3(0.55,0.45,0.7) * (0.09*exp(-rm*rm*45.0) + 0.025*exp(-rm*5.0)) * uMoonI * (1.0 - 0.5*uDawn);
+  col += mix(vec3(0.55,0.45,0.7), vec3(2.2,1.35,0.6), uDay) * (0.09*exp(-rm*rm*45.0) + 0.025*exp(-rm*5.0)) * uMoonI * (1.0 - 0.5*uDawn*(1.0-uDay));
   float hzn = smoothstep(0.2, 0.64, t) * (1.0 - smoothstep(0.64, 0.66, t));
-  col += uDawn * (vec3(0.03,0.02,0.07) * (1.0 - t) + vec3(0.06,0.03,0.1) * t + vec3(0.55,0.16,0.22) * hzn * hzn * hzn + vec3(0.25,0.12,0.05) * pow(hzn, 8.0));
+  col += uDawn * (1.0 + 0.25*uDay) * (vec3(0.03,0.02,0.07) * (1.0 - t) + vec3(0.06,0.03,0.1) * t + vec3(0.55,0.16,0.22) * hzn * hzn * hzn + vec3(0.25,0.12,0.05) * pow(hzn, 8.0));
   vec2 dir = normalize(p - uMoon.xy + 1e-3);
   float rays = smoothstep(0.5, 1.0, vnoise(dir*7.0 + vec2(uFog.x*0.15, 3.0)));
   col += vec3(0.35,0.22,0.5) * 0.03 * rays * exp(-rm*2.5) * uRay;
   vec2 d = (p - uTree) / (uU*vec2(0.9, 0.45));
-  col += vec3(0.4,0.04,0.2) * 0.12 * exp(-dot(d,d)*1.3) * uPulse;
+  col += vec3(0.4,0.04,0.2) * 0.12 * exp(-dot(d,d)*1.3) * uPulse * (1.0 - 0.6*uDay);
   vec2 db = (p - uBase) / (uU*vec2(0.45, 0.16));
-  col += vec3(0.75,0.08,0.38) * 0.2 * exp(-dot(db,db)) * uPulse;
+  col += vec3(0.75,0.08,0.38) * 0.2 * exp(-dot(db,db)) * uPulse * (1.0 - 0.7*uDay);
   return col;
 }
 void main(){
@@ -799,7 +809,7 @@ void main(){
   const FS_FOG = `#version 300 es
 precision highp float;
 in vec2 vUV; out vec4 o;
-uniform vec2 uRes; uniform float uU; uniform vec2 uBase; uniform float uWater; uniform vec2 uFog; uniform float uPulse; uniform float uGustF;
+uniform vec2 uRes; uniform float uU; uniform vec2 uBase; uniform float uWater; uniform vec2 uFog; uniform float uPulse; uniform float uGustF; uniform float uDay;
 ${NOISE_GLSL}
 void main(){
   vec2 p = vec2(vUV.x, 1.0 - vUV.y) * uRes;
@@ -816,7 +826,8 @@ void main(){
   vec2 db = (p - uBase) / (uU*vec2(0.55, 0.2));
   float pink = exp(-dot(db,db));
   vec3 c = mix(vec3(0.16,0.08,0.24), vec3(0.6,0.12,0.38), pink*0.8) * (0.8 + 0.4*uPulse);
-  a = clamp(a * (1.0 + 0.7*uGustF), 0.0, 0.7);
+  c = mix(c, vec3(0.80,0.68,0.80), 0.8*uDay);
+  a = clamp(a * (1.0 + 0.7*uGustF), 0.0, 0.7) * (1.0 - 0.45*uDay);
   o = vec4(c*a, a*0.55);
 }`;
   const FS_BGUP = `#version 300 es
@@ -1079,7 +1090,7 @@ void main(){
     for (let i = 0; i < n; i++) {
       const j = i * STRIDE, k = PS.kind[i];
       let flip = 1, shade = 1, a = PS.alpha[i] * PS.fade[i];
-      if (k === 2) { a *= 0.55 + 0.45 * Math.sin(PS.flut[i] * 2.3); }
+      if (k === 2) { a *= 0.55 + 0.45 * Math.sin(PS.flut[i] * 2.3); if (PS.sail[i] >= 0.72) a *= 1 - day; } // fireflies are out at night only
       else { const c = Math.cos(PS.spin[i]); flip = (c < 0 ? -1 : 1) * Math.max(0.14, Math.abs(c)); shade = 0.7 + 0.3 * Math.abs(c); }
       o[j] = PS.x[i]; o[j + 1] = PS.y[i]; o[j + 2] = PS.glyph[i]; o[j + 3] = PS.size[i];
       o[j + 4] = PS.cr[i] * shade; o[j + 5] = PS.cg[i] * shade; o[j + 6] = PS.cb[i] * shade; o[j + 7] = a;
@@ -1090,7 +1101,8 @@ void main(){
   }
 
   // ------------------------------------------------------------------ wind, light, time
-  let moonX = 0, moonA = 1, moonY = 0, todNow = 0, evT = -1e9, nextEv = 45, evEnv = 0, burst = false, breath = 0, dawn = 0, moonI = 1, camX = 0, camY = 0, camZ = 1, simT = 0, windX = 0.5, gust = 0, lean = 0.2, light = 1, pulse = 0, cloudA = 0, cloudB = 0;
+  const DAY = 360;
+  let day = 0, sunUp = 0, moonX = 0, moonA = 1, moonY = 0, todNow = 0, evT = -1e9, nextEv = 45, evEnv = 0, burst = false, breath = 0, dawn = 0, moonI = 1, camX = 0, camY = 0, camZ = 1, simT = 0, windX = 0.5, gust = 0, lean = 0.2, light = 1, pulse = 0, cloudA = 0, cloudB = 0;
   const FREQ = [0.82, 1.43, 2.55, 1.3, 0.21, 0.53];
   const ph = [0, 0, 0, 0, 0, 0];
   function updateWind(dt) {
@@ -1105,21 +1117,24 @@ void main(){
     gust = g * CFG.wind;
     windX = (base + g * 1.2 * (base >= 0 ? 1 : -1)) * CFG.wind;
     breath += dt * 0.9;
-    const tod = (t % CFG.cycle) / CFG.cycle;
+    const tod = (t % CFG.cycle) / CFG.cycle, T = tod * DAY; // T = second of the 360 s day: 0 sunrise, 209 sunset, 222..350 night
     todNow = tod;
-    dawn = sstep(0.68, 0.84, tod) * (1 - sstep(0.9, 1.0, tod));
+    day = T > 300 ? sstep(-10, 16, T - DAY) : T < 180 ? sstep(-10, 16, T) : 1 - sstep(194, 222, T);
+    const rise = (T > 300 ? T - DAY : T) - 2;
+    dawn = Math.exp(-(rise / 9) * (rise / 9)) + Math.exp(-Math.pow((T - 208) / 10, 2));
     moonI = 0.72 + 0.28 * vnoise1(t * 0.04 + 9, 8);
-    // the moon crosses the sky on an arc: rises low on the left, peaks, sets low on the right at dawn, hidden while it wraps
-    const mp = clamp(tod / 0.92, 0, 1);
+    // sun and moon share one arc: up on the left, highest in the middle, down on the right; the swap happens while neither is visible
+    const sunT = T > 354 ? T - DAY : T; sunUp = sunT < 218 ? 1 : 0;
+    const mp = clamp(sunUp ? (sunT + 6) / 222 : (T - 219) / 134, 0, 1);
     if (scene) {
       moonX = W * lerp(0.06, 0.92, mp) - scene.moon.x;
       moonY = H * (0.115 + 0.3 * (2 * mp - 1) * (2 * mp - 1)) - scene.moon.y;
     }
-    moonA = sstep(0, 0.07, mp) * (1 - sstep(0.9, 1, mp));
+    moonA = sstep(0, 0.07, mp) * (1 - sstep(0.92, 1, mp));
     if (scene) { // slips behind the blossoms: only a soft glow filters through the canopy
       const mxNow = scene.moon.x + moonX, pad = scene.moon.r * 1.2, c = scene.canopy;
       const inside = Math.min(mxNow - c.l, c.r - mxNow);
-      moonA *= 1 - 0.82 * sstep(-pad, pad * 1.5, inside);
+      moonA *= 1 - (sunUp ? 0.12 : 0.82) * sstep(-pad, pad * 1.5, inside);
     }
     lean += (clamp(windX * 0.45, -0.8, 0.8) - lean) * Math.min(1, dt * 0.7);
     for (let k = 0; k < 6; k++) ph[k] += FREQ[k] * dt * (k < 3 ? 1 + 0.7 * gust : 1);
@@ -1134,7 +1149,8 @@ void main(){
 
   // ------------------------------------------------------------------ the samurai and his cat
   // A small skeleton is posed every frame, then filled with characters on a fine grid. Units: 1 = his height, feet at 0, y up, facing right.
-  const SAM_LOOP = 120, SAM_MAX = 9000;
+  // One day = 360 s: wakes at sunrise, trains, eats, has the adventure of the day, trains, pets the cat at sunset, sleeps all night.
+  const SAM_LOOP = DAY, SAM_MAX = 12000, ADV = 76, ADV_LEN = 70; // the adventure takes seconds 76..146
   const samBuf = gl.createBuffer(), samOut = new Float32Array(SAM_MAX * STRIDE);
   let samVAO = null, samN = 0, samCells = new Map();
   // hip, neck, head, back foot, front foot, left hand, right hand, sword angle (deg), hat tilt, knee spread (1 = cross-legged)
@@ -1150,14 +1166,46 @@ void main(){
     eat: { hip: [0, .12], neck: [.03, .42], head: [.07, .51], fb: [.02, .03], ff: [.1, .03], hl: [.2, .31], hr: [.26, .37], sw: 200, hat: 4, sit: 1 },
     bite: { hip: [0, .12], neck: [.04, .41], head: [.09, .5], fb: [.02, .03], ff: [.1, .03], hl: [.19, .36], hr: [.2, .47], sw: 200, hat: 7, sit: 1 },
     pet: { hip: [0, .12], neck: [.07, .41], head: [.12, .5], fb: [.02, .03], ff: [.1, .03], hl: [.08, .18], hr: [.36, .27], sw: 200, hat: 12, sit: 1 },
+    look: { hip: [0, .47], neck: [.03, .77], head: [.06, .87], fb: [-.08, 0], ff: [.1, 0], hl: [-.03, .46], hr: [.15, .9], sw: 200, hat: -6, sit: 0 },
+    reach: { hip: [.02, .48], neck: [.06, .79], head: [.08, .89], fb: [-.1, 0], ff: [.13, 0], hl: [-.06, .5], hr: [.29, 1.04], sw: 200, hat: -14, sit: 0 },
+    wave: { hip: [0, .47], neck: [-.01, .77], head: [.02, .87], fb: [-.08, 0], ff: [.09, 0], hl: [-.04, .46], hr: [.22, 1.0], sw: 200, hat: -8, sit: 0 },
+    carry: { hip: [0, .47], neck: [.01, .77], head: [.04, .87], fb: [-.08, 0], ff: [.09, 0], hl: [-.02, .46], hr: [.26, .6], sw: 200, hat: 0, sit: 0 },
+    bow: { hip: [-.05, .45], neck: [.12, .69], head: [.19, .75], fb: [-.09, 0], ff: [.09, 0], hl: [.2, .36], hr: [.29, .33], sw: 200, hat: 14, sit: 0 },
+    fish: { hip: [0, .12], neck: [.01, .42], head: [.05, .52], fb: [.02, .03], ff: [.1, .03], hl: [.14, .23], hr: [.24, .26], sw: 200, hat: 3, sit: 1 },
+    pull: { hip: [-.02, .13], neck: [-.07, .42], head: [-.06, .52], fb: [.02, .03], ff: [.1, .03], hl: [.06, .34], hr: [.15, .42], sw: 200, hat: -10, sit: 1 },
+    kite: { hip: [-.02, .46], neck: [-.04, .76], head: [-.03, .86], fb: [-.1, 0], ff: [.11, 0], hl: [.14, .6], hr: [.2, .72], sw: 200, hat: -16, sit: 0 },
+    flute: { hip: [0, .12], neck: [.03, .42], head: [.07, .51], fb: [.02, .03], ff: [.1, .03], hl: [.17, .36], hr: [.22, .29], sw: 200, hat: 7, sit: 1 },
+    sweep: { hip: [0, .45], neck: [.08, .73], head: [.13, .81], fb: [-.11, 0], ff: [.11, 0], hl: [.13, .62], hr: [.2, .46], sw: 200, hat: 10, sit: 0 },
+    proud: { hip: [0, .47], neck: [-.02, .78], head: [-.01, .88], fb: [-.1, 0], ff: [.1, 0], hl: [-.12, .5], hr: [.14, .5], sw: 200, hat: -6, sit: 0 },
+    slump: { hip: [0, .44], neck: [.08, .68], head: [.15, .73], fb: [-.08, 0], ff: [.08, 0], hl: [.1, .38], hr: [.15, .37], sw: 200, hat: 18, sit: 0 },
     sleep: { hip: [.02, .08], neck: [-.28, .12], head: [-.39, .13], fb: [.4, .02], ff: [.24, .02], hl: [-.08, .19], hr: [-.13, .2], sw: 200, hat: 62, sit: 0 },
   };
   // [second, pose, seconds the move into it takes]
-  const SAM_KEYS = [[0, 'guard', .8]];
-  for (let k = 0; k < 4; k++) { const b = 2 + k * 6.4; SAM_KEYS.push([b, 'raise', 1.3], [b + 1.5, 'slash', .26], [b + 2.3, 'guard', 1.1], [b + 3.4, 'low', 1.2], [b + 4.7, 'rise', .28], [b + 5.4, 'guard', 1]); }
-  SAM_KEYS.push([29.2, 'stand', 1.8], [31.6, 'sit', 2.4]);
-  for (let k = 0; k < 7; k++) SAM_KEYS.push([35 + k * 3, 'eat', 1.4], [36.5 + k * 3, 'bite', 1.3]);
-  SAM_KEYS.push([56, 'sit', 1.6], [60.4, 'pet', 1.6], [81.8, 'sit', 1.6], [84.2, 'sleep', 2.8], [111.4, 'sit', 2.2], [113.8, 'stand', 1.8], [115.8, 'stretch', 1.3], [117.8, 'guard', 2]);
+  const drill = (K, from, n) => { for (let k = 0; k < n; k++) { const b = from + k * 6.4; K.push([b, 'raise', 1.3], [b + 1.5, 'slash', .26], [b + 2.3, 'guard', 1.1], [b + 3.4, 'low', 1.2], [b + 4.7, 'rise', .28], [b + 5.4, 'guard', 1]); } };
+  // The five adventures. keys: poses; walk: [from, to, place]; face: [second, +1 right / -1 left]. Seconds count from the start of the adventure, places are in heights from his spot.
+  const SHORE = 9; // "walk to the water": the real place is measured on the island
+  const ADVENTURES = [
+    { name: 'butterfly', keys: [[3, 'look', 1], [5.4, 'stand', 1], [13.4, 'reach', .9], [16, 'stand', 1], [23, 'reach', .9], [26.5, 'stand', 1.1], [41.6, 'reach', .9], [44.4, 'stand', 1], [57.4, 'wave', 1], [61.4, 'stand', 1]],
+      walk: [[6, 13, -1.7], [17, 22.5, -2.9], [29.5, 41, .9], [62.6, 66.6, 0]], face: [[4.8, -1], [28.6, 1], [61.8, -1], [67, 1]] },
+    { name: 'fishing', keys: [[1, 'look', 1], [2.6, 'stand', .9], [8, 'fish', 2], [38.6, 'pull', .45], [42, 'fish', 1.2], [44, 'stand', 1.6], [45.8, 'carry', .9], [51.4, 'bow', 1.1], [56, 'stand', 1.3]],
+      walk: [[3.4, 7.6, SHORE], [46.6, 50.4, 1.2], [61, 66, 0]], face: [[45.8, -1], [67, 1]] },
+    { name: 'kite', keys: [[2, 'kite', 1.2], [58, 'stand', 1.6]], walk: [[4, 10.5, -1.9], [17, 24, .5], [33, 38, -.9], [47, 52, 0]], face: [] },
+    { name: 'flute', keys: [[1, 'sit', 2.2], [4.4, 'flute', 1.4], [60, 'sit', 1.5], [63.4, 'stand', 2]], walk: [], face: [] },
+    { name: 'sweeping', keys: [[1.4, 'sweep', 1.2], [25, 'proud', 1], [32.6, 'slump', 1.3], [38, 'look', 1.2], [41, 'sweep', 1.2], [61, 'proud', 1], [65, 'stand', 1.2]],
+      walk: [[4, 23, -2.3], [42.5, 60, 0]], face: [[2.8, -1], [40, 1]] },
+  ];
+  const DAYS = ADVENTURES.map(v => {
+    const K = [[8, 'sit', 2.2], [10.6, 'stand', 1.8], [12.6, 'stretch', 1.3], [14.8, 'guard', 1]]; drill(K, 16, 4);
+    K.push([42.8, 'stand', 1.8], [45.2, 'sit', 2.4]);
+    for (let k = 0; k < 7; k++) K.push([48.6 + k * 3, 'eat', 1.4], [50.1 + k * 3, 'bite', 1.3]);
+    K.push([69.6, 'sit', 1.6], [72.4, 'stand', 1.8]);
+    for (const [t, pose, len] of v.keys) K.push([ADV + t, pose, len]);
+    K.push([147, 'guard', 2]); drill(K, 150, 3);
+    K.push([170.4, 'stand', 1.8], [172.8, 'sit', 2.4], [181, 'pet', 1.6], [202.4, 'sit', 1.6], [204.8, 'sleep', 2.8]);
+    return K;
+  });
+  let SAM_KEYS = DAYS[0];
+  const dayBase = Math.floor(Date.now() / 1000 / CFG.cycle); // so a fresh start does not always begin with the same adventure
   const J = ['hip', 'neck', 'head', 'fb', 'ff', 'hl', 'hr'];
   const ARMED = ['guard', 'raise', 'slash', 'low', 'rise'], isArmed = n => ARMED.includes(n) ? 1 : 0;
   function samRaw(t) {
@@ -1169,7 +1217,7 @@ void main(){
   // The pose is averaged over a short moment, so every move eases into the next one; the body leads, head and hat follow. Cuts stay crisp.
   const LAG = { hip: -.04, neck: 0, head: .07, fb: 0, ff: 0, hl: .03, hr: .03 }, SMN = 4;
   function samPose(t) {
-    const n = samRaw(t), p = { name: n.cur[1], from: n.prev[1], u: n.u, since: n.since, len: n.cur[2], a: n.a, b: n.b, sw: 0, hat: 0, sit: 0, armed: 0, bite: 0 };
+    const n = samRaw(t), p = { name: n.cur[1], from: n.prev[1], u: n.u, since: n.since, len: n.cur[2], a: n.a, b: n.b, sw: 0, hat: 0, sit: 0, armed: 0, bite: 0, free: 0 };
     let dist = 9; for (const k of SAM_KEYS) if (k[2] < .3) dist = Math.min(dist, Math.max(0, k[0] - t, t - k[0] - k[2]));
     const w = lerp(.05, .34, sstep(0, .55, dist)); let sum = 0;
     for (const j of J) p[j] = [0, 0];
@@ -1177,10 +1225,10 @@ void main(){
       const c = Math.cos(i / (SMN + 1) * Math.PI / 2), g = c * c, at = t + i / SMN * w, q = samRaw(at), o = samRaw(at - .1 * w / .34); sum += g;
       for (const j of J) { const r = LAG[j] ? samRaw(at - LAG[j] * w / .34) : q; p[j][0] += g * lerp(r.a[j][0], r.b[j][0], r.e); p[j][1] += g * lerp(r.a[j][1], r.b[j][1], r.e); }
       p.sw += g * lerp(q.a.sw, q.b.sw, q.e); p.sit += g * lerp(q.a.sit, q.b.sit, q.e); p.hat += g * lerp(o.a.hat, o.b.hat, o.e);
-      p.armed += g * lerp(isArmed(q.prev[1]), isArmed(q.cur[1]), q.e); p.bite += g * lerp(q.prev[1] === 'bite' ? 1 : 0, q.cur[1] === 'bite' ? 1 : 0, q.e);
+      p.armed += g * lerp(isArmed(q.prev[1]), isArmed(q.cur[1]), q.e); p.bite += g * lerp(q.prev[1] === 'bite' ? 1 : 0, q.cur[1] === 'bite' ? 1 : 0, q.e); p.free += g * lerp(q.prev[1] === 'stand' ? 1 : 0, q.cur[1] === 'stand' ? 1 : 0, q.e);
     }
     for (const j of J) { p[j][0] /= sum; p[j][1] /= sum; }
-    for (const k of ['sw', 'hat', 'sit', 'armed', 'bite']) p[k] /= sum;
+    for (const k of ['sw', 'hat', 'sit', 'armed', 'bite', 'free']) p[k] /= sum;
     return p;
   }
   // middle joint of a two-bone limb, bending toward side (+1 / -1)
@@ -1193,31 +1241,55 @@ void main(){
   function updateSamurai() {
     samN = 0;
     if (!scene || !CFG.samurai) return;
-    const s = scene, U = s.U, h = U * .145, t = simT % SAM_LOOP, xw0 = .25, X0 = s.cx + xw0 * U, gy = xw => s.wy(TREE.moundW(xw)), Y0 = gy(xw0) + h * .015;
+    const s = scene, U = s.U, h = U * .145, t = (simT % CFG.cycle) / CFG.cycle * DAY, xw0 = .25, X0 = s.cx + xw0 * U, gy = xw => s.wy(TREE.moundW(xw)), Y0 = gy(xw0) + h * .015;
     const cell0 = clamp(h / 24, 4, 14), blkI = GI.BLK, ground = x => (Y0 - gy(xw0 + x * h / U) - h * .015) / h;
+    const dayNo = dayBase + Math.floor(simT / CFG.cycle), advNo = CFG.adv ? CFG.adv - 1 : ((dayNo % 5) + 5) % 5, adv = ADVENTURES[advNo], av = t - ADV, out = av > 0 && av < ADV_LEN;
+    SAM_KEYS = DAYS[advNo];
     const p = samPose(t), breath2 = Math.sin(simT * 1.6);
-    const env = (a, b, c, d) => sstep(a, b, t) - sstep(c, d, t), asleep = env(86, 88.5, 111, 112.6), awake = 1 - asleep;
+    const t2 = t < 30 ? t + DAY : t, env = (a, b, c, d) => sstep(a, b, t2) - sstep(c, d, t2), asleep = env(206.6, 209.1, 367.6, 369.2), awake = 1 - asleep;
     // small living motions: he never freezes completely
     p.hip[0] += .004 * awake * Math.sin(simT * .9); p.neck[0] += .007 * awake * Math.sin(simT * .9 - .5); p.head[0] += .009 * awake * Math.sin(simT * .9 - .9);
     p.hl[1] += .006 * awake * Math.sin(simT * 1.6 - .6); p.hr[1] += .006 * awake * Math.sin(simT * 1.6 - .8); p.sw += 1.6 * Math.sin(simT * 1.3);
     p.neck[1] += .006 * breath2; p.head[1] += .008 * breath2;
     p.hl[1] += .014 * asleep * breath2; p.hr[1] += .014 * asleep * breath2;
-    for (const j of J) p[j][1] += ground(p[j][0]) * (1 - sstep(.22, .5, p[j][1])); // follow the slope of the island
-    const petting = env(60.8, 62.4, 81.2, 82.6);
+    // where he is on the island (rx), which way he looks (F), how fast he walks (wk)
+    if (s.shore === undefined) { s.shore = .8; while (s.shore < 2.6 && gy(xw0 + (s.shore + .42) * h / U) < s.waterY - h * .02) s.shore += .02; }
+    let rx = 0, F = 1, wk = 0, gait2 = 0;
+    if (out) {
+      for (const [a, b, to] of adv.walk) {
+        const end = to === SHORE ? s.shore : to, u = clamp((av - a) / (b - a), 0, 1), e = u * u * (3 - 2 * u);
+        if (u > 0) { gait2 += Math.abs(end - rx) * e; wk = Math.max(wk, sstep(0, .22, Math.abs(end - rx) * 6 * u * (1 - u) / (b - a))); rx = lerp(rx, end, e); }
+      }
+      let dir = 1; for (const [at, d] of adv.face) { F = lerp(F, d, sstep(0, .5, av - at)); dir = d; }
+      if (Math.abs(F) < .25) F = .25 * (F < 0 ? -1 : 1);
+      const back = adv.name === 'kite' && ((av > 4 && av < 10.5) || (av > 33 && av < 38)) ? -1 : 1; // backwards, eyes on the kite
+      const st = .56, foot = o => { const q = (((gait2 / st * back + o) % 1) + 1) % 1; return q < .5 ? [.14 - .56 * q, 0] : [-.14 + .28 * sstep(.5, 1, q), .065 * Math.sin((q - .5) * 2 * Math.PI)]; };
+      if (wk > 0) {
+        const A = foot(0), Bf = foot(.5), sw = Math.cos(gait2 / st * 2 * Math.PI) * .13;
+        p.ff[0] = lerp(p.ff[0], A[0], wk); p.ff[1] += A[1] * wk; p.fb[0] = lerp(p.fb[0], Bf[0], wk); p.fb[1] += Bf[1] * wk;
+        const bob = .012 * Math.cos(gait2 / st * 4 * Math.PI) * wk; for (const j of ['hip', 'neck', 'head', 'hl', 'hr']) p[j][1] -= bob;
+        p.neck[0] += .02 * wk; p.head[0] += .03 * wk;
+        p.hr[0] = lerp(p.hr[0], .07 - sw, wk * p.free); p.hl[0] = lerp(p.hl[0], .04 + sw, wk * p.free);
+      }
+    }
+    const gr = ground(rx), PX = x => X0 + (rx + F * x) * h, PY = y => Y0 - (gr + y) * h; // his own frame -> screen
+    for (const j of J) p[j][1] += (ground(rx + F * p[j][0]) - gr) * (1 - sstep(.22, .5, p[j][1])); // follow the slope of the island
+    const petting = env(181.4, 183, 201.8, 203.2);
     if (petting > 0) { const w = Math.sin(simT * 3.2), hx = .345 + .035 * w, hy = ground(.44) + .32 + .008 * w; p.hr[0] = lerp(p.hr[0], hx, petting); p.hr[1] = lerp(p.hr[1], hy, petting); }
 
-    const emit = (x, y, g, sc, c, k, a, rot) => { // screen px
+    const emit = (x, y, g, sc, c, k, a, rot, sx = 1) => { // screen px
       if (a < .01 || samN >= SAM_MAX - 2) return;
       let o = samN++ * STRIDE; const O = samOut;
-      O[o] = x; O[o + 1] = y; O[o + 2] = g; O[o + 3] = sc / s.ch; O[o + 4] = c[0] * k; O[o + 5] = c[1] * k; O[o + 6] = c[2] * k; O[o + 7] = a; O[o + 8] = 0; O[o + 9] = 0; O[o + 10] = 0; O[o + 11] = 1; O[o + 12] = rot || 0; O[o + 13] = 1;
+      O[o] = x; O[o + 1] = y; O[o + 2] = g; O[o + 3] = sc / s.ch; O[o + 4] = c[0] * k; O[o + 5] = c[1] * k; O[o + 6] = c[2] * k; O[o + 7] = a; O[o + 8] = 0; O[o + 9] = 0; O[o + 10] = 0; O[o + 11] = 1; O[o + 12] = rot || 0; O[o + 13] = sx;
       const ry = 2 * s.waterY - y, f = 1 - (s.waterY - y) / ((H - s.waterY) * 1.4);
-      if (g !== blkI && ry > s.waterY && f > 0) { o = samN++ * STRIDE; O[o] = x; O[o + 1] = ry; O[o + 2] = g; O[o + 3] = sc / s.ch; O[o + 4] = c[0] * k * .55; O[o + 5] = c[1] * k * .42; O[o + 6] = c[2] * k * .6; O[o + 7] = a * .5 * f; O[o + 8] = 0; O[o + 9] = 0; O[o + 10] = (x * .013) % 6.28; O[o + 11] = 5; O[o + 12] = Math.PI - (rot || 0); O[o + 13] = -1; }
+      if (g !== blkI && ry > s.waterY && f > 0) { o = samN++ * STRIDE; O[o] = x; O[o + 1] = ry; O[o + 2] = g; O[o + 3] = sc / s.ch; O[o + 4] = c[0] * k * .55; O[o + 5] = c[1] * k * .42; O[o + 6] = c[2] * k * .6; O[o + 7] = a * .5 * f; O[o + 8] = 0; O[o + 9] = 0; O[o + 10] = (x * .013) % 6.28; O[o + 11] = 5; O[o + 12] = Math.PI - (rot || 0); O[o + 13] = -sx; }
     };
+    let LX = x => X0 + x * h, LY = y => Y0 - y * h; // frame the shapes below are drawn in: first the island, later him
     // paint capsules on the character grid; every cell fades in and out by how much of it a shape covers, so nothing pops while he moves
     let cell = cell0, cw2 = cell * .58, cells = samCells; const tint = [0, 0, 0];
     const begin = c => { cell = c; cw2 = c * .58; cells.clear(); };
     const cap = (a, ra, b, rb, color, tex, gain) => {
-      const ax = X0 + a[0] * h, ay = Y0 - a[1] * h, bx = X0 + b[0] * h, by = Y0 - b[1] * h; ra *= h; rb *= h;
+      const ax = LX(a[0]), ay = LY(a[1]), bx = LX(b[0]), by = LY(b[1]); ra *= h; rb *= h;
       const R = Math.max(ra, rb) + cw2, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-6;
       const c0 = Math.floor((Math.min(ax, bx) - R) / cw2), c1 = Math.ceil((Math.max(ax, bx) + R) / cw2), r0 = Math.floor((Math.min(ay, by) - R) / cell), r1 = Math.ceil((Math.max(ay, by) + R) / cell);
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
@@ -1237,12 +1309,13 @@ void main(){
       for (const v of cells.values()) emit(v[0], v[1], blkI, cell * 1.02, [.075, .02, .07], 1, .94 * al * v[6]);
       for (const v of cells.values()) { tint[0] = v[3]; tint[1] = v[4]; tint[2] = v[5]; emit(v[0], v[1], v[2], cell * (.72 + .28 * v[6]), tint, 1.75, al * v[6]); }
     };
-    const line = (x0, y0, x1, y1, g, sc, c, k, al) => { const px0 = X0 + x0 * h, py0 = Y0 - y0 * h, px1 = X0 + x1 * h, py1 = Y0 - y1 * h, d = Math.hypot(px1 - px0, py1 - py0), n = Math.max(1, Math.round(d / (sc * .5))), an = Math.atan2(py1 - py0, px1 - px0); for (let i = 0; i <= n; i++) emit(lerp(px0, px1, i / n), lerp(py0, py1, i / n), GI[g], sc, c, k, al === undefined ? 1 : al, an); };
+    const line = (x0, y0, x1, y1, g, sc, c, k, al) => { const px0 = LX(x0), py0 = LY(y0), px1 = LX(x1), py1 = LY(y1), d = Math.hypot(px1 - px0, py1 - py0), n = Math.max(1, Math.round(d / (sc * .5))), an = Math.atan2(py1 - py0, px1 - px0); for (let i = 0; i <= n; i++) emit(lerp(px0, px1, i / n), lerp(py0, py1, i / n), GI[g], sc, c, k, al === undefined ? 1 : al, an); };
 
     // ---- cat: naps, trots over to be petted, then curls up beside him. Three shapes (sitting, walking, curled) are blended into each other.
     {
-      const home = .72, near = .44, cx = home + (near - home) * (sstep(56.5, 60.5, t) - sstep(82.8, 86, t)), curl = env(86, 89, 109.5, 112.5);
-      const ww = (env(56.4, 57.1, 59.9, 60.7) + env(82.7, 83.4, 85.2, 86)) * (1 - curl), ws = Math.max(0, 1 - ww - curl), D = -1 + 2 * env(82.4, 83.3, 86.3, 88); // D -1 = looking at him
+      const home = .72, near = .44, cx = home + (near - home) * (sstep(177.1, 181.1, t) - sstep(203.4, 206.6, t)), curl = env(206.6, 209.6, 366.5, 369.5);
+      const fed = adv.name === 'fishing' && out ? sstep(50, 51, av) - sstep(60, 61, av) : 0, tune = adv.name === 'flute' && out ? sstep(7, 10, av) - sstep(57, 60, av) : 0;
+      const ww = (env(177, 177.7, 180.5, 181.3) + env(203.3, 204, 205.8, 206.6)) * (1 - curl), ws = Math.max(0, 1 - ww - curl), D = -1 + 2 * Math.max(env(203, 203.9, 206.9, 208.6), fed); // D -1 = looking at him
       const CS = 1.2, g0 = ground(cx), tail = Math.sin(simT * 1.5), gait = Math.sin(simT * 11), b = .004 * Math.sin(simT * 1.5), purr = Math.sin(simT * 3.2) * petting, up = .1 + .05 * tail;
       const q = v => [cx + v[0] * D * CS, g0 + v[1] * CS], mix = (S, K, C) => S.map((v, i) => v * ws + K[i] * ww + C[i] * curl);
       const part = (S, K, C, col, gain) => { const v = mix(S, K, C); cap(q(v), v[2], q([v[3], v[4]]), v[5], col, T_CAT, gain); };
@@ -1252,15 +1325,16 @@ void main(){
       part([-.09, .04, .014, -.15, up * .6, .014], [-.09, .09, .014, -.14, .13, .013], [-.1, .02, .014, -.01, .012, .014], C_CAT2);                              // tail
       part([-.15, up * .6, .014, -.15 - .03 * tail, up + .05, .011], [-.14, .13, .013, -.15 - .02 * tail, .2, .011], [-.01, .012, .014, .09, .014, .012], C_CAT2);
       for (const [x, sg] of [[-.07, 1], [-.04, -1], [.04, 1], [.07, -1]]) { const f = x > 0 ? .06 + (x - .055) * .4 : -.03; part([f, x > 0 ? .1 : .03, .013, f + .004, .01, .013], [x, .07, .012, x + .025 * gait * sg, .006, .012], [x * .6, .035, .012, x * .6, .025, .012], C_CAT, .93); }
-      const hd = mix([.085 + .006 * purr, .2 - .012 * (petting + purr), .046], [.085, .135 + .004 * Math.abs(gait), .046], [.087, .038 + b, .036]), hq = q(hd);
+      const hd = mix([.085 + .006 * purr + .014 * tune * Math.sin(simT * 2.1), .2 - .012 * (petting + purr) - .05 * fed * (av > 53 && av < 59 ? .6 + .4 * Math.sin(simT * 7) : 0), .046], [.085, .135 + .004 * Math.abs(gait), .046], [.087, .038 + b, .036]), hq = q(hd);
       cap(hq, hd[2], [hq[0] + D * .006, hq[1] - .004], hd[2], C_CAT, T_CAT, 1.05); flush();
       const ex = X0 + hq[0] * h, ey = Y0 - hq[1] * h, w = h * CS, er = lerp(.03, .021, curl), bt = simT % 5.3, shut = clamp(petting * 1.4 + (bt < .24 ? Math.sin(bt / .24 * Math.PI) : 0), 0, 1), open = 1 - curl;
       for (const sx of [-1, 1]) emit(ex + sx * er * w, ey - (hd[2] + .007) * w, GI['^'], cell0 * 1.15, C_CAT2, 1.1, 1);
       for (const sx of [-.45, 1]) { const x = ex + D * .004 * w + sx * D * .02 * w, y = ey - .002 * w; emit(x, y, GI['·'], cell0 * 1.3, [.05, .25, .12], 1, (1 - shut) * open); emit(x, y, GI['-'], cell0 * .8, [.05, .25, .12], 1, shut * open); }
-      if (petting > 0) for (let i = 0; i < 3; i++) { const f = ((simT * .28 + i / 3) % 1); emit(X0 + (cx + .05 + .03 * Math.sin(f * 7 + i * 2)) * h, Y0 - (g0 + .36 + f * .3) * h, GI['♥'], cell0 * (1.5 + .5 * f), C_PINK, 1.1, Math.sin(f * Math.PI) * .9 * petting); }
+      const love = Math.max(petting, fed * sstep(55.5, 57, av)); if (love > 0) for (let i = 0; i < 3; i++) { const f = ((simT * .28 + i / 3) % 1); emit(X0 + (cx + .05 + .03 * Math.sin(f * 7 + i * 2)) * h, Y0 - (g0 + .36 + f * .3) * h, GI['♥'], cell0 * (1.5 + .5 * f), C_PINK, 1.1, Math.sin(f * Math.PI) * .9 * love); }
     }
 
     // ---- samurai
+    LX = PX; LY = PY;
     const blade = sstep(.3, .95, p.armed);
     const lying = clamp(1 - Math.abs(p.neck[1] - p.hip[1]) / .2, 0, 1);
     begin(cell0);
@@ -1288,28 +1362,101 @@ void main(){
     flush();
     const sw = (hx, hy, ang, len) => { // len 0 = in the sheath, 1 = fully drawn
       const a = ang * Math.PI / 180, c = Math.cos(a), q = Math.sin(a), al = sstep(0, .25, len); line(hx - c * .07, hy - q * .07, hx + c * .035, hy + q * .035, '=', cell0, C_SAYA, 2.4, al);
-      const n = 20; for (let i = 0; i <= n; i++) { const r = .06 + .5 * i / n; emit(X0 + (hx + c * r) * h, Y0 - (hy + q * r) * h, GI['-'], cell0 * 1.5, C_STEEL, 1.25, clamp(len * (n + 1) - i, 0, 1), -a); }
-      emit(X0 + (hx + c * .045) * h, Y0 - (hy + q * .045) * h, GI['0'], cell0, C_GOLD, 1.2, al);
+      const n = 20; for (let i = 0; i <= n; i++) { const r = .06 + .5 * i / n; emit(LX(hx + c * r), LY(hy + q * r), GI['-'], cell0 * 1.5, C_STEEL, 1.25, clamp(len * (n + 1) - i, 0, 1), -a); }
+      emit(LX(hx + c * .045), LY(hy + q * .045), GI['0'], cell0, C_GOLD, 1.2, al);
     };
     if (blade > 0) {
       const fast = p.len < .3, after = fast ? p.since / .55 : 9;
       if (after < 1) for (let i = 0; i < 46; i++) { // the cut leaves an arc of light
         const u = i / 45, e = fast ? clamp(p.since / p.len, 0, 1) ** 2 : 1; if (u > e) break;
         const hx = lerp(p.a.hr[0], p.b.hr[0], u), hy = lerp(p.a.hr[1], p.b.hr[1], u), a = lerp(p.a.sw, p.b.sw, u) * Math.PI / 180, al = (1 - after) * (.25 + .75 * u);
-        for (const [rr, sc, g] of [[.56, 1.2, '*'], [.5, 1, '+'], [.42, .9, '·']]) emit(X0 + (hx + Math.cos(a) * rr) * h, Y0 - (hy + Math.sin(a) * rr) * h, GI[g], cell0 * sc, u > .6 ? C_STEEL : C_PINK, 1.2, al * (rr > .5 ? 1 : .55));
+        for (const [rr, sc, g] of [[.56, 1.2, '*'], [.5, 1, '+'], [.42, .9, '·']]) emit(LX(hx + Math.cos(a) * rr), LY(hy + Math.sin(a) * rr), GI[g], cell0 * sc, u > .6 ? C_STEEL : C_PINK, 1.2, al * (rr > .5 ? 1 : .55));
       }
       sw(p.hr[0], p.hr[1], p.sw, blade);
     }
     if (blade < 1) { const a = [p.hip[0] + .05, p.hip[1] + .05]; line(a[0] + .03, a[1] + .012, a[0] + .1, a[1] + .03, '=', cell0, C_GOLD, .9, 1 - blade); }
-    const meal = env(34.9, 36, 55.6, 56.6);
+    const meal = env(48.5, 49.6, 69.2, 70.2);
     if (meal > 0) { // rice bowl, chopsticks, steam
       const bx = p.hl[0] + .035, by = p.hl[1] + .045; begin(cell0 * .85); cap([bx - .035, by], .022, [bx + .035, by], .022, C_RED, ['(', ')', 'u'], 1.1); cap([bx - .025, by + .026], .014, [bx + .025, by + .026], .014, [1.2, 1.15, 1.1], ['8', 'o', '%'], 1.1); flush(meal);
       const m = [lerp(bx, p.hr[0] - .07, p.bite), lerp(by + .04, p.hr[1], p.bite)]; line(p.hr[0] + .03, p.hr[1] + .05, m[0], m[1], '-', cell0 * .8, C_STRAW, 1, meal); line(p.hr[0] + .045, p.hr[1] + .04, m[0] + .012, m[1] - .004, '-', cell0 * .8, C_STRAW, .8, meal);
       for (let i = 0; i < 3; i++) { const f = (simT * .4 + i / 3) % 1; emit(X0 + (bx - .02 + .02 * i + .012 * Math.sin(simT * 2 + i * 2)) * h, Y0 - (by + .06 + f * .12) * h, GI['~'], cell0 * .8, [.9, .8, .95], .7, Math.sin(f * Math.PI) * .5 * meal, 1.4); }
     }
+    if (out) adventure(adv.name, av);
     if (asleep > 0) for (let i = 0; i < 3; i++) { const f = (simT * .22 + i / 3) % 1; emit(X0 + (p.head[0] + .06 + f * .16 + .02 * Math.sin(f * 9)) * h, Y0 - (p.head[1] + .12 + f * .42) * h, GI['z'], cell0 * (1 + 1.2 * f), [.95, .82, 1.15], 1, Math.sin(f * Math.PI) * .95 * asleep); }
     gl.bindBuffer(gl.ARRAY_BUFFER, samBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, samOut.subarray(0, samN * STRIDE));
+
+    // ---- what each adventure adds around him. Island frame: x in heights from his usual spot, y up.
+    function adventure(name, a) {
+      const IX = x => X0 + x * h, IY = y => Y0 - y * h, me = () => { LX = PX; LY = PY; }, isle = () => { LX = IX; LY = IY; };
+      const on = (x0, x1, x2, x3) => sstep(x0, x1, a) - sstep(x2, x3, a), track = K => { let k = 0; while (k < K.length - 2 && K[k + 1][0] <= a) k++; const A = K[k], B = K[k + 1], u = sstep(A[0], B[0], a); return [lerp(A[1], B[1], u), lerp(A[2], B[2], u)]; };
+      if (name === 'butterfly') {
+        const hatX = rx + F * (p.head[0] + .01), hatY = gr + p.head[1] + .175, sit = on(47.4, 48.6, 56.6, 57.4);
+        const q = track([[0, 4.6, 2.5], [4.5, .6, 1.12], [6.5, -.2, 1.3], [13, -2.3, 1.25], [16, -2.2, 1.45], [22.5, -3.5, 1.3], [25.5, -3.3, 1.6], [30, -2.1, 1.45], [41, 1.5, 1.3], [44.5, 1.35, 1.5], [48.4, .95, 1.2], [56.6, .95, 1.2], [61, 2.2, 1.9], [67, 5.2, 3.1], [70, 5.4, 3.2]]);
+        const x = lerp(q[0] + .13 * Math.sin(simT * 2.3) + .05 * Math.sin(simT * 5.1), hatX, sit), y = lerp(q[1] + .1 * Math.sin(simT * 3.1 + 1) + .05 * Math.sin(simT * 6.7), hatY, sit);
+        const flap = .22 + .78 * Math.abs(Math.sin(simT * lerp(9, 1.7, sit))), al = on(0, .8, 66.5, 69), z = h * .085, px = IX(x), py = IY(y), tilt = .22 * Math.sin(simT * 2.3 + 1.2);
+        for (const sx of [-1, 1]) { // two wings a side, squeezed sideways while they beat
+          emit(px + sx * z * .62 * flap, py - z * .3, GI.P1, z * 2.2, [.02, .03, .12], 1, al * .9, tilt + sx * .75, flap); emit(px + sx * z * .58 * flap, py - z * .3, GI.P1, z * 1.8, [.16, .5, 1.35], 1.3, al, tilt + sx * .75, flap);
+          emit(px + sx * z * .46 * flap, py + z * .42, GI.P1, z * 1.6, [1.3, .6, .2], 1.25, al, tilt + sx * 2.3, flap);
+        }
+        emit(px, py, GI['|'], z * 1.5, [.12, .06, .12], 1, al, tilt);
+      }
+      if (name === 'fishing') {
+        const rod = on(8.6, 10, 43.4, 44.6), yw = (Y0 - s.waterY) / h, cast = sstep(10, 11.6, a), bite = on(34.5, 35, 38.4, 38.8), up = sstep(38.6, 39.8, a), inLine = on(9.6, 10.4, 42.6, 43.6);
+        const hx0 = rx + p.hr[0], hy0 = gr + p.hr[1], ang = lerp(.62, 1.02, sstep(38.6, 39.1, a) - sstep(41.6, 43, a)) - .12 * Math.sin(Math.PI * sstep(10, 11, a)) + .02 * Math.sin(simT * 1.1) - .05 * bite * Math.abs(Math.sin(simT * 9));
+        const tx = hx0 + Math.cos(ang) * .95, ty = hy0 + Math.sin(ang) * .95; isle();
+        if (rod > 0) line(hx0 - Math.cos(ang) * .12, hy0 - Math.sin(ang) * .12, tx, ty, '-', cell0 * .95, [.95, .68, .34], 1.15, rod);
+        const bob = .012 * Math.sin(simT * 2) - .05 * bite * (.5 + .5 * Math.sin(simT * 11)), fx = lerp(lerp(hx0 + .3, tx + .2, cast), tx, up) + .05 * up * Math.sin(simT * 4), fy = lerp(lerp(hy0 + .2, yw - .05, cast), ty - .42, up) + bob * (1 - up);
+        if (inLine > 0) {
+          for (let i = 0; i <= 26; i++) { const u = i / 26, sag = .07 * Math.sin(u * Math.PI) * (1 - up) * (1 - .9 * bite); emit(IX(lerp(tx, fx, u) + sag * .5), IY(lerp(ty, fy, u) - sag), GI['|'], cell0 * .75, [1.1, 1.05, 1.15], 1, .7 * inLine); }
+          if (up < .5) { emit(IX(fx), IY(fy + .02), GI.o, cell0 * 1.35, [1.4, .3, .3], 1.2, inLine); for (let i = 0; i < 2; i++) { const f = (simT * (.5 + bite) + i / 2) % 1; for (const sx of [-1, 1]) emit(IX(fx + sx * (.04 + .14 * f)), IY(yw - .06), GI['~'], cell0 * 1.1, [1, .9, 1.1], 1, (1 - f) * .7 * cast); } }
+        }
+        if (bite > 0) emit(PX(p.head[0] + .05), PY(p.head[1] + .3 + .02 * Math.sin(simT * 12)), GI['!'], cell0 * 3, C_GOLD, 1.4, bite);
+        // the catch: hangs on the line, is carried to the cat, then eaten
+        const carry = sstep(42.4, 43.8, a), give = sstep(51.6, 52.6, a), left = 1 - sstep(54, 59, a), fa = sstep(38.7, 39.2, a) * Math.min(1, left * 4);
+        if (fa > 0) {
+          const X = lerp(lerp(fx, rx + F * (p.hr[0] + .03), carry), .93, give), Y = lerp(lerp(fy - .06, gr + p.hr[1] - .07, carry), ground(.93) + .035, give), L = .085 * (.35 + .65 * left), wag = .015 * Math.sin(simT * 14) * (1 - give), vert = 1 - give;
+          begin(cell0 * .8); const ux = vert ? .25 : 1, uy = vert ? 1 : .05, C_FISH = [1.4, .62, .22];
+          cap([X - ux * L * .6 + wag, Y - uy * L * .6], .022, [X + ux * L * .5, Y + uy * L * .5], .034 * (.5 + .5 * left), C_FISH, ['o', 'c', '%'], 1.15); cap([X - ux * L - .025 + wag * 2, Y - uy * L - .01], .018, [X - ux * L + .025 + wag * 2, Y - uy * L - .01], .018, [1.3, 1.15, 1.1], ['<', 'v'], 1.1); flush(fa);
+        }
+        me();
+      }
+      if (name === 'kite') {
+        const al = on(2.4, 3.6, 57, 58.6), fly = sstep(4, 12, a) * (1 - sstep(49, 57, a)), hx0 = rx + F * p.hr[0], hy0 = gr + p.hr[1], g = .5 + .5 * gust;
+        const X = hx0 + lerp(.2, 3.1, fly) + fly * (.28 * Math.sin(simT * .55) + .1 * g * Math.sin(simT * 1.7)), Y = hy0 + lerp(.12, 1.0, fly) + fly * (.16 * Math.sin(simT * .8 + 1) + .07 * g * Math.sin(simT * 2.3)), rot = .38 + fly * .22 * Math.sin(simT * 1.3), c = Math.cos(rot), q = Math.sin(rot), P = (u, v) => [X + c * u + q * v, Y - q * u + c * v];
+        isle(); if (al > 0) {
+          for (let i = 0; i <= 90; i++) { const u = i / 90, sag = Math.sin(u * Math.PI) * .16 * fly; emit(IX(lerp(hx0, X, u)), IY(lerp(hy0, Y, u) - sag), GI['-'], cell0 * .7, [1.1, 1.05, 1.1], 1.1, .85 * al, Math.atan2(hy0 - Y, X - hx0)); }
+          for (let i = 1; i <= 9; i++) { const b = P(-.03 * i * (1 + fly), -.2 - .07 * i), w = .035 * i / 4 * Math.sin(simT * 4 - i * .8); emit(IX(b[0] + w), IY(b[1]), GI[i % 3 ? '~' : '✿'], cell0 * (i % 3 ? 1.1 : 1.3), i % 3 ? [1.3, .9, .5] : C_PINK, 1.15, al, w * 6 + 1.2); }
+          begin(cell0); // paper diamond: red over white with a blue spot
+          for (let k = -4; k <= 4; k++) { const v = k / 4 * .2, w = .15 * (1 - Math.abs(k) / 4.4); cap(P(-w, v), .022, P(w, v), .022, k > 0 ? [1.25, .28, .34] : [1.2, 1.1, 1.12], k > 0 ? ['#', '%', '8'] : ['=', '+', '='], 1); }
+          cap(P(0, .02), .045, P(0, .02), .045, [.35, .5, 1.3], ['@', '0'], 1.1); flush(al);
+        } me();
+      }
+      if (name === 'flute') {
+        const al = on(4.6, 6, 60, 61.4), play = on(6.4, 8, 57, 59.6), tip = [p.hr[0] + .07, p.hr[1] - .09], mouth = [p.head[0] + .05, p.head[1] - .025];
+        if (al > 0) { begin(cell0 * .85); cap(mouth, .011, tip, .015, [1.0, .72, .36], ['=', 'o', '='], 1.25); cap(p.hr, .02, p.hr, .02, C_SKIN, T_SKIN, 1.1); cap(p.hl, .019, p.hl, .019, C_SKIN, T_SKIN, 1.05); flush(al); }
+        for (let i = 0; i < 6; i++) { const f = (simT * .13 + i / 6) % 1, w = Math.sin(f * 8 + i * 1.7); emit(PX(tip[0] + .05 + f * 1.15 + .05 * w), PY(tip[1] + .04 + f * .95 + .07 * Math.sin(f * 11 + i)), GI[i % 2 ? '♪' : '♫'], cell0 * (2.9 + 1.2 * f), [C_PINK, C_GOLD, [.6, .9, 1.4]][i % 3], 1.35, Math.sin(f * Math.PI) * play, .15 * w); }
+        // a small bird comes to listen
+        const bx = track([[0, -3.4, 2.5], [16, -3.4, 2.5], [20.5, -.62, .0], [30, -.62, .0], [31, -.5, .0], [43, -.5, .0], [44, -.58, 0], [56, -.58, 0], [61, -3.6, 2.8], [70, -3.6, 2.8]]), air = clamp(Math.abs(bx[1]) * 3, 0, 1), vis = on(16, 17, 60, 61), dirB = a > 56 ? -1 : 1;
+        if (vis > 0) { isle(); const hop = .05 * (Math.sin(Math.PI * on(30, 31, 31, 31.1)) + Math.sin(Math.PI * sstep(43, 44, a))) + .006 * Math.abs(Math.sin(simT * 2.1)), x = bx[0], y = ground(bx[0]) + bx[1] + .075 + hop, nod = .012 * Math.sin(simT * 4.2) * (1 - air), BL = [.6, 1.0, 1.5], Z = 1.45;
+          begin(cell0 * .75); cap([x - dirB * Z * .05, y - .006], .029, [x + dirB * Z * .02, y + .009], .05, BL, ['o', '8', 'c'], 1.05); cap([x - dirB * Z * .07, y - .002], .012, [x - dirB * Z * .13, y + .015], .01, [.35, .55, 1], ['=', '-'], 1); cap([x + dirB * Z * .045, y + .072 + nod], .037, [x + dirB * Z * .047, y + .072 + nod], .037, BL, ['o', 'e'], 1.15);
+          if (air > .05) { const b = Math.sin(simT * 17); cap([x - .01, y + .02], .02, [x - dirB * Z * .04, y + .03 + .12 * b * air], .012, [.4, .65, 1.15], ['/', '\\'], 1.1); } flush(vis);
+          emit(IX(x + dirB * Z * .083), IY(y + .07 + nod), GI[dirB > 0 ? '>' : '<'], cell0 * 1.3, C_GOLD, 1.3, vis); emit(IX(x + dirB * Z * .052), IY(y + .084 + nod), GI['·'], cell0 * 1.5, [.02, .03, .08], 1, vis); me(); }
+      }
+      if (name === 'sweeping') {
+        const al = on(1.6, 2.6, 65, 66.2), work = on(2.6, 3.6, 24.4, 25.2) + on(41.4, 42.4, 60.2, 61), w = Math.sin(simT * 3.4), rest = 1 - work;
+        const top = [p.hl[0] - .03, p.hl[1] + .13], foot = [lerp(p.hr[0] + .09, .3 + .13 * w, work), lerp(.03, .03 + .03 * Math.max(0, w), work)];
+        if (a < 25 || a > 41 ? false : true) { top[0] = lerp(top[0], .2, rest); top[1] = lerp(top[1], .78, rest); foot[0] = lerp(foot[0], .24, rest); }
+        foot[1] += ground(rx + F * foot[0]) - gr;
+        if (al > 0) { line(top[0], top[1], foot[0], foot[1] + .1, '=', cell0 * .85, [.95, .7, .4], 1.1, al); begin(cell0 * .85); cap([foot[0] - .01, foot[1] + .12], .018, [foot[0] + .02, foot[1] + .01], .055, C_STRAW, ['/', '|', '\\', '"'], 1); cap(p.hr, .021, p.hr, .021, C_SKIN, T_SKIN, 1.1); flush(al); }
+        // the pile of petals grows in front of the broom; a gust carries the first one away
+        const blown = sstep(29.6, 34, a), second = a > 41, size = second ? sstep(43, 60, a) : sstep(5, 23, a), cx2 = second ? Math.min(rx, 0) + .52 : (a < 23.5 ? rx - .52 : -2.82), fade = second ? 1 - sstep(66.5, 69.5, a) : 1 - sstep(31.5, 35.5, a), G2 = ['✿', '❀', '*', 'o', '❁', "'"];
+        for (let i = 0; i < 64; i++) { if (i / 64 > size) break; const r1 = ih(i, 3, 91), r2 = ih(i, 5, 92), r3 = ih(i, 8, 93), sp = (r1 + r2 - 1) * .3, ht = r3 * .17 * size * Math.max(0, 1 - Math.abs(sp) / .3), go = second ? 0 : clamp(blown * (1.4 + r1) - r2 * .6, 0, 2);
+          const x = cx2 + sp + go * (1.6 + 1.8 * r3) , y = ground(cx2 + sp) + .02 + ht + go * (.5 + .9 * r1) + .12 * go * Math.sin(simT * 5 + i); emit(IX(x), IY(y), GI[G2[i % 6]], cell0 * (1 + .5 * r2), i % 5 ? C_PINK : [1.35, .95, 1.1], .85 + .35 * r3, fade * .95, r1 * 6 + go * 4 * (r2 - .5)); }
+        if (a > 29 && a < 30 && gustDay !== dayNo) { gustDay = dayNo; nextEv = simT; } // the real wind joins in
+      }
+    }
   }
+  let gustDay = -1;
 
   // ------------------------------------------------------------------ render
   function fsPass(prog, target, setup) {
@@ -1332,11 +1479,11 @@ void main(){
     gl.uniform2f(g.u.uCloud, cloudA, cloudB);
     const lx = scene.tree.x + Math.sin(simT * 0.011) * U * 0.55, ly = scene.tree.y + Math.cos(simT * 0.017) * U * 0.12 - U * 0.05;
     gl.uniform4f(g.u.uLight, lx, ly, 0.1 + 0.35 * pulse, 0.3);
-    gl.uniform1f(g.u.uGlobal, light * (1 + 0.08 * dawn) * (0.9 + 0.1 * moonI)); gl.uniform3f(g.u.uMoonOff, moonX, moonY, moonA);
+    gl.uniform1f(g.u.uGlobal, light * (1 + 0.08 * dawn) * (0.9 + 0.1 * moonI)); gl.uniform3f(g.u.uMoonOff, moonX, moonY, moonA); gl.uniform1f(g.u.uDay, day); gl.uniform1f(g.u.uSun, sunUp);
     gl.uniform1f(g.u.uRipple, 1 + 2.2 * evEnv + 0.5 * gust); gl.uniform1f(g.u.uBreath, breath); gl.uniform2f(g.u.uBasePt, scene.base.x, scene.base.y);
     gl.uniform2f(g.u.uAtlas, ATLAS_COLS, ATLAS_ROWS);
   }
-  function layer(par, blur) { const u = P.glyph.u; gl.uniform2f(u.uCam, camX, camY); gl.uniform1f(u.uZoom, camZ); gl.uniform1f(u.uPar, par); gl.uniform1f(u.uBlurAdd, blur); }
+  function layer(par, blur, wr = 0, wg = 0, wb = 0, wa = 0) { const u = P.glyph.u; gl.uniform4f(u.uWash, wr, wg, wb, wa); gl.uniform2f(u.uCam, camX, camY); gl.uniform1f(u.uZoom, camZ); gl.uniform1f(u.uPar, par); gl.uniform1f(u.uBlurAdd, blur); }
   function drawRange(vao, count) { if (count > 0) { gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count); } }
   function render() {
     frameNo++;
@@ -1346,17 +1493,17 @@ void main(){
       gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uU, U); gl.uniform2f(u.uTree, scene.tree.x + camX, scene.tree.y + camY);
       gl.uniform2f(u.uBase, scene.base.x + camX, scene.base.y + camY); gl.uniform1f(u.uWater, scene.waterY + camY);
       gl.uniform3f(u.uMoon, scene.moon.x + moonX + camX * 0.3, scene.moon.y + moonY + camY * 0.3, scene.moon.r);
-      gl.uniform2f(u.uFog, simT * 0.012, simT * 0.004); gl.uniform1f(u.uPulse, 0.85 + 0.3 * pulse); gl.uniform1f(u.uRay, (0.6 + 0.8 * pulse) * moonI * moonA); gl.uniform1f(u.uDawn, dawn); gl.uniform1f(u.uMoonI, moonI * moonA);
+      gl.uniform2f(u.uFog, simT * 0.012, simT * 0.004); gl.uniform1f(u.uPulse, 0.85 + 0.3 * pulse); gl.uniform1f(u.uRay, (0.6 + 0.8 * pulse) * moonI * moonA); gl.uniform1f(u.uDawn, dawn); gl.uniform1f(u.uMoonI, moonI * moonA); gl.uniform1f(u.uDay, day);
     });
     fsPass(P.bgup, RT.scene, u => { bindTex(0, RT.bg.tex); gl.uniform1i(u.uTex, 0); gl.uniform1f(u.uSeed, seed); });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     setGlyphUniforms();
-    layer(0.3, 0.75); drawRange(VAOs.far, R.far[1]);
-    layer(0.18, 0.5); drawRange(VAOs.clouds, R.clouds[1]);
+    layer(0.3, 0.75, .6, .54, .74, .86); drawRange(VAOs.far, R.far[1]);
+    layer(0.18, 0.5, 1.0, .9, .97, .95); drawRange(VAOs.clouds, R.clouds[1]);
     gl.disable(gl.BLEND);
     fsPass(P.fog, RT.fog, u => {
       gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uU, U); gl.uniform2f(u.uBase, scene.base.x, scene.base.y); gl.uniform1f(u.uWater, scene.waterY);
-      gl.uniform2f(u.uFog, simT * 0.02, 0); gl.uniform1f(u.uPulse, pulse); gl.uniform1f(u.uGustF, Math.min(1.5, gust));
+      gl.uniform2f(u.uFog, simT * 0.02, 0); gl.uniform1f(u.uPulse, pulse); gl.uniform1f(u.uGustF, Math.min(1.5, gust)); gl.uniform1f(u.uDay, day);
     });
     gl.enable(gl.BLEND);
     fsPass(P.tex, RT.scene, u => { bindTex(0, RT.fog.tex); gl.uniform1i(u.uTex, 0); });
@@ -1367,7 +1514,7 @@ void main(){
     layer(1.7, 0.3); drawRange(petalVAOs[2], PS.n - PS.nMidEnd);
     gl.disable(gl.BLEND);
     if (CFG.bloom) {
-      fsPass(P.bright, RT.q1, u => { bindTex(0, RT.scene.tex); gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uTexel, 1 / W, 1 / H); gl.uniform1f(u.uThr, 0.3); });
+      fsPass(P.bright, RT.q1, u => { bindTex(0, RT.scene.tex); gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uTexel, 1 / W, 1 / H); gl.uniform1f(u.uThr, 0.3 + 0.62 * Math.max(day, 0.3 * dawn)); });
       const blur = (src, dst, dx, dy) => fsPass(P.blur, dst, u => { bindTex(0, src.tex); gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uDir, dx / src.w, dy / src.h); });
       const lx = (scene.tree.x + camX) / W, ly = 1 - Math.max(0, scene.top - H * 0.06) / H;
       fsPass(P.rays, RT.rays, u => { bindTex(0, RT.q1.tex); gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uLight, lx + 0.04 * Math.sin(simT * 0.013), ly); gl.uniform1f(u.uDensity, 0.42); });
@@ -1460,9 +1607,9 @@ void main(){
   }
   function step(dt) { simT += dt; updateWind(dt); updatePetals(dt); writePetals(); updateSamurai(); render(); } // used by the video recorder
   function setQuality(q) { CFG.quality = q; rebuild(); return scene.stats; }
-  window.__sakura = { CFG, bench, step, stop, seek(t) { simT = t; nextEv = Math.max(nextEv, t + 20); }, setQuality, get stats() { return Object.assign({ fps: fpsShown, particles: PS.n, W, H }, scene && scene.stats); } };
+  window.__sakura = { CFG, bench, step, stop, get light() { return { day, dawn, sunUp, moonA }; }, seek(t) { simT = t; nextEv = Math.max(nextEv, t + 20); }, setQuality, get stats() { return Object.assign({ fps: fpsShown, particles: PS.n, W, H }, scene && scene.stats); } };
 
-  simT = (document.documentElement.dataset.clock ? (Date.now() / 1000) % CFG.cycle / CFG.cycle : CFG.tod) * CFG.cycle; // new-tab page follows the wall clock
+  simT = (document.documentElement.dataset.clock && !params.get('tod') ? (Date.now() / 1000) % CFG.cycle / CFG.cycle : CFG.tod) * CFG.cycle; // new-tab page follows the wall clock
   nextEv = simT + 45;
   resize();
   syncRun();
