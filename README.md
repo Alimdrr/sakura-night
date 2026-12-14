@@ -54,13 +54,12 @@ Il faut choisir `theme` et `newtab` eux-mêmes, pas le grand dossier qui les con
 
 Firefox 140 ou plus récent, sur ordinateur. Une seule extension contient tout : couleurs, nouvel onglet, barre latérale, bloqueur de publicités et bruit de touches.
 
-1. Télécharger et extraire le ZIP, comme aux étapes 1 et 2 pour Chrome.
+1. Télécharger ce fichier : **[sakura-night-firefox.xpi](https://github.com/Alimdrr/sakura-night/raw/main/sakura-night-firefox.xpi)**. Si Firefox affiche un message d'erreur, faire un clic droit sur le lien, puis **Enregistrer la cible du lien sous**.
 2. Dans Firefox, écrire `about:debugging#/runtime/this-firefox` dans la barre d'adresse et appuyer sur Entrée.
-3. Cliquer sur **Charger un module complémentaire temporaire**.
-4. Ouvrir le dossier `firefox` et choisir le fichier `manifest.json`.
-5. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
+3. Cliquer sur **Charger un module complémentaire temporaire** et choisir le fichier téléchargé.
+4. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
 
-**À savoir :** Firefox enlève cette extension quand on le ferme, car elle n'est pas encore signée par Mozilla. Il faut alors refaire les étapes 2 à 4.
+**À savoir :** Firefox enlève cette extension quand on le ferme, car elle n'est pas encore signée par Mozilla. Il faut alors refaire les étapes 2 et 3.
 
 **Différence avec Chrome :** Firefox interdit aux extensions d'ouvrir ses propres pages (paramètres, mots de passe…). La barre copie donc leur adresse, à coller dans la barre d'adresse.
 
