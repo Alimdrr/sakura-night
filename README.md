@@ -9,7 +9,7 @@
 | Dossier | Rôle |
 |---|---|
 | `web/` | Fond d'écran animé (JavaScript et WebGL2, sans dépendance) |
-| `newtab/` | Extension Chrome : nouvel onglet, barre latérale, bloqueur de publicités, bruit de touches, sélection rose |
+| `newtab/` | Extension Chrome : nouvel onglet, barre latérale, lecteur de musique, bloqueur de publicités, bruit de touches, sélection rose |
 | `theme/` | Thème de couleurs pour Chrome |
 | `firefox/` | La même extension pour Firefox, couleurs comprises (créée à partir de `newtab/` et `theme/` avec `tools/build_firefox.py`) |
 | `windows/` | Thème Windows 11 : couleurs, curseurs, images et réglages Windhawk (barre des tâches, menu Démarrer, notifications, Explorateur, Paramètres, horloge, widgets) |
@@ -26,6 +26,7 @@
 - Une journée complète en 6 minutes : lever du soleil, journée rose et dorée, crépuscule, nuit étoilée.
 - Un petit samouraï et son chat : il s'entraîne et mange le jour, dort la nuit, et vit chaque jour une aventure différente (suivre un papillon, pêcher, jouer avec un cerf-volant, jouer de la flûte, balayer les pétales).
 - Chaque nuit, un monstre sort du lac : le samouraï se réveille, passe derrière lui en un éclair et le découpe en pétales.
+- Un lecteur de musique dans la barre latérale : recherche et téléchargement de morceaux et de sons libres, ajout de ses propres fichiers, lecture qui continue d'une page à l'autre.
 - Densité, vent, pétales et vitesse réglables.
 - Compatible avec Lively Wallpaper et Wallpaper Engine.
 
@@ -54,13 +55,11 @@ Il faut choisir `theme` et `newtab` eux-mêmes, pas le grand dossier qui les con
 
 Firefox 140 ou plus récent, sur ordinateur. Une seule extension contient tout : couleurs, nouvel onglet, barre latérale, bloqueur de publicités et bruit de touches.
 
-1. Dans Firefox, cliquer sur ce lien : **[installer Sakura Night](https://raw.githubusercontent.com/Alimdrr/sakura-night/main/sakura-night-firefox.xpi)**.
-2. Si Firefox demande d'autoriser le site, cliquer sur **Continuer vers l'installation**, puis sur **Ajouter**.
+1. Dans Firefox, télécharger ce fichier : **[Sakura Night pour Firefox](https://github.com/Alimdrr/sakura-night/raw/main/sakura-night-firefox.xpi)**.
+2. Faire glisser le fichier téléchargé dans la fenêtre de Firefox, puis cliquer sur **Ajouter**.
 3. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
 
-L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt.
-
-**Si le fichier se télécharge au lieu de s'installer :** le faire glisser dans la fenêtre de Firefox, puis cliquer sur **Ajouter**.
+L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt. Le lecteur de musique arrive avec la version 1.8.0, en attente de signature.
 
 **Enlever :** ouvrir `about:addons`, puis **Supprimer** dans le menu de l'extension.
 
@@ -81,7 +80,7 @@ L'extension est signée par Mozilla : elle reste installée après la fermeture 
 
 ## Vie privée
 
-- **Extension :** elle doit pouvoir agir sur les pages web pour jouer le son, bloquer les publicités et afficher la barre. Elle n'enregistre pas ce qui est tapé et ne l'envoie nulle part. Une recherche lancée depuis le nouvel onglet passe par le moteur de recherche du navigateur. L'historique, les favoris et les téléchargements sont lus seulement quand on ouvre leur panneau, et ne sont ni enregistrés ni envoyés. Sur Firefox, les icônes des sites affichés dans le nouvel onglet sont gardées sur l'ordinateur.
+- **Extension :** elle doit pouvoir agir sur les pages web pour jouer le son, bloquer les publicités et afficher la barre. Elle n'enregistre pas ce qui est tapé et ne l'envoie nulle part. Une recherche lancée depuis le nouvel onglet passe par le moteur de recherche du navigateur. L'historique, les favoris et les téléchargements sont lus seulement quand on ouvre leur panneau, et ne sont ni enregistrés ni envoyés. Une recherche de musique envoie les mots tapés à Openverse, et les morceaux viennent de sites comme Jamendo et Freesound ; la musique ajoutée reste sur l'ordinateur. Sur Firefox, les icônes des sites affichés dans le nouvel onglet sont gardées sur l'ordinateur.
 - **`keys/` :** le programme ne voit pas quelles touches sont utilisées. Windows lui signale seulement qu'un champ de texte de Chrome a changé.
 
 ## Crédits
@@ -89,6 +88,8 @@ L'extension est signée par Mozilla : elle reste installée après la fermeture 
 - `newtab/blocklist.json` provient d'[EasyList et EasyPrivacy](https://easylist.to) (GPLv3 ou CC BY-SA 3.0). Les adresses ont été extraites et triées avec `tools/build_blocklist.py`, qui en ajoute quelques-unes.
 - `windows/widgets-mod/` est une adaptation du module *Windows 11 File Explorer Styler* de [m417z](https://github.com/m417z), sous licence GPLv3 (texte dans le dossier).
 - `claude-theme/sakura-night/hooks/make-colors.js` est un fichier fourni par l'outil de création de thèmes de Claude Code.
+
+- La recherche de musique utilise [Openverse](https://openverse.org). Chaque morceau garde la licence de son auteur, affichée sous le titre.
 
 ## Réalisé avec l'aide de l'IA
 

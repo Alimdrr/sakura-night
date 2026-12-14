@@ -19,6 +19,8 @@
     rest: 'M19 14A8 8 0 1 1 10 5a7 7 0 0 0 9 9z', history: 'M12 3a9 9 0 1 1-8 5M3 4l1 4 4-1M12 8v5l3 2', bookmarks: 'M7 4h10v16l-5-4-5 4z',
     downloads: 'M12 4v11M7 11l5 5 5-5M5 20h14', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', add: 'M12 5v14M5 12h14',
     key: 'M8 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h9v3M17 12v3', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', look: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3 0-5-4-9-9-9zM8 10v.1M12 7v.1M16 10v.1',
+    music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', next: 'M5 5l10 7-10 7zM19 5v14', prev: 'M19 5L9 12l10 7zM5 5v14',
+    loop: 'M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3', wait: 'M12 4v3M12 17v3M4 12h3M17 12h3M6.500 6.500l2 2M15.500 15.500l2 2M6.500 17.500l2-2M15.500 8.500l2-2', done: 'M5 13l4 4L19 7',
     pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7' };
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
@@ -56,6 +58,16 @@
   .rows button svg{flex:none;width:18px;height:18px;color:#f3a9cb} .rows .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rows small,.rows em{font:11px Consolas,monospace;color:#c08fa8;flex:none;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rows em{color:#ff9fd2}
   .rows button.gone{opacity:.55}
+  .now{margin:0 12px 10px;padding:10px 12px;border-radius:10px;background:linear-gradient(135deg,rgba(255,110,180,.22),rgba(120,60,160,.18));border:1px solid rgba(255,130,190,.35);flex:none}
+  .now b,.now i{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .now b{font-size:14px;color:#fff} .now i{font-style:normal;font-size:12px;color:#d9a8c2;min-height:16px}
+  .now div{display:flex;align-items:center;gap:6px} .now small{font:11px Consolas,monospace;color:#d9a8c2;min-width:34px}
+  .now .keys{justify-content:center;margin-top:2px} .now .keys button{border-radius:50%;width:36px;height:36px} .now .keys .big{background:#d0568f;color:#fff;width:42px;height:42px} .now .keys .big:hover{background:#e66ba5}
+  .now .keys .loop{position:relative} .now .loop.one::after{content:'1';position:absolute;right:3px;bottom:1px;font:bold 10px Consolas,monospace}
+  input[type=range]{all:revert;flex:1;min-width:0;margin:6px 0;height:16px;accent-color:#ff7ab8;cursor:pointer} .now .vol{max-width:64px;flex:none}
+  .tabs{display:flex;gap:6px;margin:0 12px 8px;flex:none} .tabs button{width:auto;flex:1;height:30px;background:rgba(255,130,190,.1);color:#e9b8d0} .tabs button[aria-pressed=true]{background:#b0447a;color:#fff}
+  .song{display:flex;align-items:center;gap:2px} .song>button:first-child{flex:1;min-width:0} .song>button+button{width:34px;min-height:34px;justify-content:center;padding:0;flex:none} .song.on .name{color:#ff9fd2;font-weight:600}
+  .song .name span{display:block;font-size:11px;color:#c08fa8;font-weight:400;overflow:hidden;text-overflow:ellipsis} .wait svg{animation:turn 1s linear infinite} @keyframes turn{to{transform:rotate(1turn)}}
+  .note{margin:0;padding:8px 14px;background:rgba(255,110,180,.16);color:#ffe1ee;flex:none}
   .how{margin:0;padding:10px 14px;background:rgba(255,110,180,.16);color:#ffe1ee;flex:none}
   .all{border-top:1px solid rgba(255,130,190,.25);border-radius:0;justify-content:center;color:#ff9fd2;flex:none}
   @media (max-height:640px){button{height:28px} nav{gap:1px} .apps,.low{gap:1px}}
@@ -68,7 +80,7 @@
     const b = el('button', cls); b.type = 'button'; b.title = text; b.append(icon(name), el('span', 'name', text)); if (note) b.append(el('small', '', note));
     b.addEventListener('click', e => { if (e.isTrusted) act(e); }); return b;
   };
-  const shut = () => { if (!panel) return; panel.box.remove(); panel = null; root?.querySelector('nav')?.classList.toggle('open', HOME || state.pinned); };
+  const shut = () => { if (!panel) return; clearInterval(panel.clock); panel.box.remove(); panel = null; root?.querySelector('nav')?.classList.toggle('open', HOME || state.pinned); };
   // The small panel beside the bar. A second click on the same icon, Esc or a click on the page closes it.
   const toggle = (what, title) => {
     if (panel?.what === what) return shut();
@@ -77,7 +89,65 @@
     pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-label', title);
     x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', shut); head.append(el('span', '', title), x); pane.append(head);
     panel = { what, box: pane, fill: () => {} };
-    if (what === 'settings') {
+    if (what === 'music') {
+      const mmss = t => Number.isFinite(t) && t > 0 ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') : '0:00';
+      const ask = (op, more) => send({ do: 'music', op, ...more });
+      const key = (name, tip, act, cls) => { const b = el('button', cls); b.type = 'button'; b.title = tip; b.setAttribute('aria-label', tip); b.append(icon(name)); b.addEventListener('click', e => { if (e.isTrusted) act(b); }); return b; };
+      const bar = (tip, max, step, cls) => { const r = el('input', cls); r.type = 'range'; r.min = 0; r.max = max; r.step = step; r.value = 0; r.title = tip; r.setAttribute('aria-label', tip); return r; };
+      const note = text => { pane.querySelector('.note')?.remove(); if (!text) return; const n = el('p', 'note', text); n.setAttribute('role', 'status'); rows.after(n); };
+      const title = el('b', '', 'Nothing playing'), artist = el('i'), t0 = el('small', '', '0:00'), t1 = el('small', '', '0:00'), place = bar('Place in the song', 1, .1), loud = bar('Volume', 1, .02, 'vol');
+      const big = key('play', 'Play or pause', async () => { const r = await ask('toggle'); note(r?.no); look(); }, 'big'), loop = key('loop', 'Repeat', async () => { await ask('loop'); look(); }, 'loop');
+      const card = el('div', 'now'), line1 = el('div'), keys = el('div', 'keys'); line1.append(t0, place, t1);
+      keys.append(loop, key('prev', 'Previous', async () => { await ask('prev'); look(); }), big, key('next', 'Next', async () => { await ask('next'); look(); }), loud); card.append(title, artist, line1, keys);
+      let drag = false, tab = 'mine', kind = 'music', list = [], on = '', turn = 0, timer, shown = '';
+      const look = async () => {
+        const n = await ask('now'); if (panel?.box !== pane || !n || n.error || !('loop' in n)) return;
+        title.textContent = n.track?.name ?? 'Nothing playing'; artist.textContent = n.track ? [n.track.artist, n.track.licence].filter(Boolean).join(' \u00b7 ') : 'Choose a song below';
+        if (!drag) { place.max = n.length || 1; place.value = n.at || 0; t0.textContent = mmss(n.at); } t1.textContent = mmss(n.length); if (root.activeElement !== loud) loud.value = n.volume;
+        if (shown !== String(n.playing)) { shown = String(n.playing); big.replaceChildren(icon(n.playing ? 'pause' : 'play')); }
+        loop.className = 'loop ' + (n.loop === 'off' ? 'no' : 'on') + (n.loop === 'one' ? ' one' : ''); loop.title = { all: 'Repeat: everything', one: 'Repeat: this song', off: 'Repeat: off' }[n.loop]; loop.setAttribute('aria-label', loop.title);
+        if (on !== (n.track?.id ?? '')) { on = n.track?.id ?? ''; for (const r of rows.querySelectorAll('.song')) r.classList.toggle('on', r.song === on); }
+      };
+      place.addEventListener('input', () => { drag = true; t0.textContent = mmss(+place.value); });
+      place.addEventListener('change', async () => { await ask('seek', { at: +place.value }); drag = false; look(); });
+      loud.addEventListener('input', () => ask('volume', { volume: +loud.value })); loud.addEventListener('change', () => loud.blur());
+      const row = t => {
+        const r = el('div', 'song' + (t.id === on ? ' on' : '')), b = el('button'), name = el('span', 'name', t.name); r.song = t.id; b.type = 'button'; b.title = 'Play ' + t.name;
+        const under = [t.artist, t.licence].filter(Boolean).join(' \u00b7 '); if (under) name.append(el('span', '', under));
+        b.append(icon('play'), name); if (t.length) b.append(el('small', '', mmss(t.length)));
+        b.addEventListener('click', async e => { if (!e.isTrusted) return; note(); const a = await ask('play', { track: t, queue: list }); note(a?.no ?? (a?.error ? 'This one could not be played.' : '')); look(); });
+        const get = tab === 'mine' ? key('trash', 'Remove from the player', async () => { await ask('remove', { id: t.id }); fill(); look(); }) : key(t.saved ? 'done' : 'downloads', t.saved ? 'Already in My music' : 'Download', async k => {
+          if (t.saved || k.className) return; k.className = 'wait'; k.replaceChildren(icon('wait')); const a = await ask('save', { track: t }); k.className = ''; t.saved = !!a?.ok; k.replaceChildren(icon(t.saved ? 'done' : 'downloads')); note(a?.ok ? 'Downloaded: in My music and in Downloads/Sakura Music.' : a?.no ?? 'The download did not work.'); });
+        r.append(b, get); return r;
+      };
+      const hint = { mine: 'Search my music', find: 'Song, style, or a link to an mp3' }, input = el('input'); input.spellcheck = false;
+      const fill = async () => {
+        const mine = ++turn, text = input.value.trim(); let r;
+        if (tab === 'mine') { r = await ask('list'); if (text && r?.rows) r.rows = r.rows.filter(t => (t.name + ' ' + t.artist).toLowerCase().includes(text.toLowerCase())); }
+        else if (/^https?:\/\//i.test(text)) { list = []; rows.replaceChildren(line('downloads', 'Download this link', '', async () => { rows.replaceChildren(el('p', '', 'Downloading\u2026')); const a = await ask('link', { url: text }); note(a?.ok ? 'Downloaded: in My music and in Downloads/Sakura Music.' : a?.no ?? 'The download did not work.'); if (a?.ok) { input.value = ''; pick('mine'); } else rows.replaceChildren(); })); return; }
+        else if (text) { rows.replaceChildren(el('p', '', 'Searching\u2026')); r = await ask('find', { text, kind }); }
+        else r = { rows: [] };
+        if (mine !== turn) return; list = r?.rows ?? [];
+        const empty = r?.no ?? (!r?.rows ? 'Refresh this page, then try again.' : text ? 'Nothing found.' : tab === 'mine' ? 'No music yet. Download some in Find music, or add files from your PC.' : 'Type a style or a title: lofi, piano, rain\u2026 Everything here is free to download.');
+        rows.replaceChildren(...(list.length ? list.map(row) : [el('p', '', empty)])); rows.scrollTop = 0;
+      };
+      const tabs = el('div', 'tabs'), kinds = el('div', 'tabs'), toggles = (box, names, get, set) => { box.replaceChildren(...names.map(([id, text]) => { const b = el('button', '', text); b.type = 'button'; b.setAttribute('aria-pressed', get() === id); b.addEventListener('click', e => { if (e.isTrusted) set(id); }); return b; })); };
+      const pick = id => { tab = id; note(); input.value = ''; input.placeholder = hint[tab]; input.setAttribute('aria-label', input.placeholder); kinds.style.display = tab === 'find' ? '' : 'none'; toggles(tabs, [['mine', 'My music'], ['find', 'Find music']], () => tab, pick); fill(); input.focus(); };
+      const pickKind = id => { kind = id; toggles(kinds, [['music', 'Songs'], ['sound', 'Sounds']], () => kind, pickKind); fill(); }; kind = 'music'; toggles(kinds, [['music', 'Songs'], ['sound', 'Sounds']], () => kind, pickKind);
+      input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(fill, tab === 'mine' ? 120 : 700); });
+      for (const k of ['keydown', 'keypress', 'keyup']) pane.addEventListener(k, e => { if (e.key !== 'Escape') e.stopPropagation(); });
+      const files = el('input'); files.type = 'file'; files.accept = 'audio/*'; files.multiple = true; files.style.display = 'none';
+      files.addEventListener('change', async () => {
+        let n = 0, bad = '';
+        for (const f of files.files) {
+          if (f.size > 40e6) { bad = f.name + ' is too big (40 MB at most).'; continue; }
+          note('Adding ' + f.name + '\u2026'); const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(''); r.readAsDataURL(f); });
+          const a = await ask('add', { name: f.name, data }); a?.ok ? n++ : bad = a?.no ?? f.name + ' could not be added.';
+        }
+        files.value = ''; pick('mine'); note(bad || n + (n === 1 ? ' song added.' : ' songs added.'));
+      });
+      pane.append(card, tabs, kinds, input, files); panel.find = input; panel.files = files; pick('mine'); look(); panel.clock = setInterval(look, 1000);
+    } else if (what === 'settings') {
       panel.fill = () => {
         const flip = (name, text, key) => { const b = line(name, text, '', () => save({ [key]: !state[key] })); b.setAttribute('aria-pressed', state[key]); b.append(el('em', '', state[key] ? 'on' : 'off')); return b; };
         const go = (name, text, page) => line(name, text, '', () => visit(page));
@@ -102,8 +172,9 @@
       for (const k of ['keydown', 'keypress', 'keyup']) find.addEventListener(k, e => { if (e.key !== 'Escape') e.stopPropagation(); });   // page shortcuts stay quiet
       pane.append(find); panel.find = find; fill();
     }
-    const all = el('button', 'all', what === 'settings' ? 'All Firefox settings' : 'Open full ' + title.toLowerCase()); all.type = 'button';
-    all.addEventListener('click', e => { if (e.isTrusted) visit(what); });
+    const all = el('button', 'all', what === 'music' ? '+ Add music from my PC' : what === 'settings' ? 'All Firefox settings' : 'Open full ' + title.toLowerCase()); all.type = 'button';
+    if (what === 'music') all.addEventListener('click', e => { if (e.isTrusted) panel?.files.click(); });
+    else all.addEventListener('click', e => { if (e.isTrusted) visit(what); });
     pane.append(rows, all); panel.fill();
     root.append(pane); root.querySelector('nav').classList.add('open'); root.querySelector('.tip')?.classList.remove('show'); panel.find?.focus();
   };
@@ -152,6 +223,7 @@
       () => save({ allow: free ? state.allow.filter(a => a !== site) : [...state.allow, site] }), free ? 'no' : ''));
     low.append(
       button(state.sound ? 'sound' : 'mute', state.sound ? 'Typing sound: on' : 'Typing sound: off', () => save({ sound: !state.sound }), state.sound ? 'on' : 'no'),
+      button('music', 'Music', () => toggle('music', 'Music'), 'music' + (state.now?.playing ? ' on' : '')),
       button('rest', 'Free memory: sleep tabs unused for 10 min', async () => { const r = await send({ do: 'rest' }); say((r?.n ?? 0) + ' tabs put to sleep'); }),
       button('history', 'History', () => toggle('history', 'History')), button('bookmarks', 'Bookmarks', () => toggle('bookmarks', 'Bookmarks')),
       button('downloads', 'Downloads', () => toggle('downloads', 'Downloads')), button('settings', 'Settings', () => toggle('settings', 'Settings')));
@@ -165,5 +237,6 @@
     if (!s.apps) s = await send({ do: 'state' });      // first run, before the choices are saved
     if (s?.apps) { state = s; draw(); }
   };
-  send({ do: 'where' }).then(w => { if (w?.popup) live = false; else { load(); chrome.storage.onChanged.addListener(c => { if (['adblock', 'allow', 'apps', 'pinned', 'rail', 'sound', 'colors'].some(k => c[k])) load(); }); } });
+  send({ do: 'where' }).then(w => { if (w?.popup) live = false; else { load(); chrome.storage.onChanged.addListener(c => { if (['adblock', 'allow', 'apps', 'pinned', 'rail', 'sound', 'colors'].some(k => c[k])) load();
+    if (c.now && state) { state.now = c.now.newValue; root?.querySelector('button.music')?.classList.toggle('on', !!state.now?.playing); } }); } });
 })();

@@ -5,7 +5,7 @@ import json, pathlib, shutil, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC, OUT, THEME = ROOT / 'newtab', ROOT / 'firefox', ROOT / 'theme'
-COPY = ['ads.js', 'blocklist.json', 'brave.css', 'brave.js', 'icon128.png', 'newtab.css', 'newtab.html', 'sakura.js', 'select.css', 'typing.js', 'update.js']
+COPY = ['ads.js', 'blocklist.json', 'brave.css', 'brave.js', 'icon128.png', 'newtab.css', 'newtab.html', 'player.js', 'sakura.js', 'select.css', 'typing.js', 'update.js']
 
 
 def patch(name, *changes):
@@ -38,9 +38,9 @@ for f in ('frame.png', 'frame_inactive.png'):
 m = json.loads((SRC / 'manifest.json').read_text(encoding='utf-8'))
 del m['minimum_chrome_version']
 m['name'] = 'ASCII Sakura Night'
-m['description'] = 'ASCII cherry-blossom new tab, pink Firefox colours, side bar, ad blocker and soft typing clicks with pink letters.'
-m['permissions'] = [p for p in m['permissions'] if p != 'favicon'] + ['theme', 'clipboardWrite', 'webRequest']
-m['background'] = {'scripts': ['bg.js']}
+m['description'] = 'ASCII cherry-blossom new tab, pink Firefox colours, side bar, music player, ad blocker and soft typing clicks with pink letters.'
+m['permissions'] = [p for p in m['permissions'] if p not in ('favicon', 'offscreen')] + ['theme', 'clipboardWrite', 'webRequest']
+m['background'] = {'scripts': ['player.js', 'bg.js']}
 m['action']['default_area'] = 'navbar'
 m['chrome_settings_overrides'] = {'homepage': 'newtab.html'}         # Firefox opens its home page, not a new tab, in a new window
 m['browser_specific_settings'] = {'gecko': {'id': 'sakura-night@alimdrr.github.io', 'strict_min_version': '140.0', 'data_collection_permissions': {'required': ['none']},

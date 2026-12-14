@@ -40,7 +40,100 @@ async function little(key, url, width, tab) {
   await chrome.storage.session.set({ small: { ...small, [key]: made.id } });
 }
 
+// ---- music: songs are kept on this PC (IndexedDB); the player itself is player.js
+const songs = (mode, fn) => new Promise((ok, no) => {
+  const o = indexedDB.open('sakura-music', 1);
+  o.onupgradeneeded = () => o.result.createObjectStore('songs', { keyPath: 'id' }); o.onerror = () => no(o.error);
+  o.onsuccess = () => { const t = o.result.transaction('songs', mode), r = fn(t.objectStore('songs')); t.oncomplete = () => { o.result.close(); ok(r.result); }; t.onerror = t.onabort = () => { o.result.close(); no(t.error); }; };
+});
+let opening;
+const player = async m => {
+  if (globalThis.sakuraPlayer) return globalThis.sakuraPlayer(m);
+  if (!(await chrome.offscreen.hasDocument())) {
+    if (m.op !== 'play') return { loaded: false, playing: false };      // Chrome closes the hidden page when nothing plays for a while
+    await (opening ??= chrome.offscreen.createDocument({ url: 'player.html', reasons: ['AUDIO_PLAYBACK'], justification: 'Plays your music while you browse' }).finally(() => { opening = null; }));
+  }
+  return chrome.runtime.sendMessage({ to: 'player', ...m });
+};
+const NOW = { track: null, queue: [], playing: false, at: 0, volume: .8, loop: 'all' };
+const getNow = async () => ({ ...NOW, ...(await chrome.storage.local.get('now')).now });
+const setNow = async more => { const now = { ...await getNow(), ...more }; await chrome.storage.local.set({ now }); return now; };
+const light = ({ id, name, artist, url, page, licence, length, saved }) => ({ id: String(id), name: String(name).slice(0, 160), artist: String(artist ?? '').slice(0, 100), url, page, licence, length, saved: !!saved });
+const start = async (track, queue, at = 0) => {
+  const n = await setNow({ track, at, playing: true, ...(queue && { queue }) }), r = await player({ op: 'play', track, at, volume: n.volume });
+  if (r?.error || !r?.playing) { await setNow({ playing: false }); return { no: 'This one could not be played.' }; }
+  return {};
+};
+const step = async (by, ended) => {
+  const n = await getNow(); if (!n.track) return {};
+  if (ended && n.loop === 'one') return start(n.track);
+  const i = n.queue.findIndex(t => t.id === n.track.id) + by, last = n.queue.length;
+  if (!last || (ended && n.loop === 'off' && i >= last)) { await setNow({ playing: false, at: 0 }); return {}; }
+  return start(n.queue[(i + last) % last]);
+};
+const keep = async (track, blob) => { await songs('readwrite', s => s.put({ ...track, saved: true, size: blob.size, added: Date.now(), blob })); return { ok: true }; };
+const MAX = 80e6, safe = t => t.replace(/[\\/:*?"<>|~\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 90) || 'song';
+const fetchSong = async url => {
+  const r = await fetch(url, { credentials: 'omit' }), type = r.headers.get('content-type') ?? '';
+  if (!r.ok) return { no: 'The site did not give the file.' };
+  if (!/^audio\/|^video\/ogg|^application\/(ogg|octet-stream)/.test(type) || (/octet/.test(type) && !/\.(mp3|m4a|ogg|opus|wav|flac|aac)($|\?)/i.test(url))) return { no: 'This link is not a sound file (mp3, m4a, ogg, wav, flac).' };
+  if (+r.headers.get('content-length') > MAX) return { no: 'This file is too big (80 MB at most).' };
+  const blob = await r.blob(); return blob.size > MAX ? { no: 'This file is too big (80 MB at most).' } : { blob: /^audio/.test(blob.type) ? blob : new Blob([blob], { type: 'audio/mpeg' }) };
+};
+const music = {
+  async now() { const n = await getNow(), p = await player({ op: 'now' }); return { ...n, queue: undefined, ...(p?.loaded ? { at: p.at, length: p.length || n.track?.length, playing: p.playing } : { playing: false, length: n.track?.length }) }; },
+  async list() { return { rows: (await songs('readonly', s => s.getAll())).sort((a, b) => b.added - a.added).map(s => ({ ...light(s), size: s.size })) }; },
+  // Free-to-use music and sounds from Openverse. Only the words typed here are sent.
+  async find({ text, kind }) {
+    const r = await fetch('https://api.openverse.org/v1/audio/?' + new URLSearchParams({ q: String(text).slice(0, 100), page_size: 20, ...(kind === 'sound' ? { source: 'freesound' } : { category: 'music' }) }), { credentials: 'omit' });
+    if (!r.ok) return { no: r.status === 429 ? 'Too many searches. Wait a minute, then try again.' : 'The music search is not answering.' };
+    const have = new Set((await songs('readonly', s => s.getAllKeys())));
+    return { rows: (await r.json()).results.filter(a => /^https:/.test(a.url)).map(a => light({ id: a.id, name: a.title || 'Untitled', artist: a.creator, url: a.url, page: a.foreign_landing_url, licence: /^(cc0|pdm)$/.test(a.license) ? 'free' : 'CC ' + a.license.toUpperCase(), length: a.duration / 1000, saved: have.has(a.id) })) };
+  },
+  play: ({ track, queue }) => start(light(track), queue.slice(0, 300).map(light)),
+  async toggle() {
+    const n = await getNow(), p = await player({ op: 'now' }); if (!n.track) return {};
+    if (p?.loaded && p.playing) { const r = await player({ op: 'pause' }); await setNow({ playing: false, at: r.at }); return {}; }
+    if (p?.loaded) { await player({ op: 'resume' }); await setNow({ playing: true }); return {}; }
+    return start(n.track, null, n.at);
+  },
+  next: () => step(1), prev: () => step(-1), ended: () => step(1, true),
+  async tick() { const p = await player({ op: 'now' }); if (p?.playing) await setNow({ at: p.at }); return {}; },
+  async seek({ at }) { if (!Number.isFinite(at)) return {}; await player({ op: 'seek', at }); await setNow({ at }); return {}; },
+  async volume({ volume }) { if (!(volume >= 0 && volume <= 1)) return {}; await player({ op: 'volume', volume }); await setNow({ volume }); return {}; },
+  loop: async () => ({ loop: (await setNow({ loop: { all: 'one', one: 'off', off: 'all' }[(await getNow()).loop] })).loop }),
+  // Download: kept in the player and as a file in Downloads/Sakura Music.
+  async save({ track }) {
+    const t = light(track), got = await fetchSong(t.url); if (got.no) return got;
+    await keep(t, got.blob);
+    const end = { 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/flac': 'flac', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a' }[got.blob.type.split(';')[0]] ?? 'mp3';
+    await chrome.downloads.download({ url: t.url, filename: `Sakura Music/${safe(t.name + (t.artist ? ' - ' + t.artist : ''))}.${end}` }).catch(() => {});
+    return { ok: true };
+  },
+  async link({ url }) {
+    const site = host(url); if (!site) return { no: 'This is not a web link.' };
+    if (/(^|\.)(youtube\.com|youtu\.be|spotify\.com|soundcloud\.com|deezer\.com|tiktok\.com)$/.test(site)) return { no: 'This site does not allow downloads. Open the song there, or search for a free one here.' };
+    return music.save({ track: { id: url, url, name: safe(decodeURIComponent(new URL(url).pathname.split('/').pop()).replace(/\.\w+$/, '')), artist: site, page: url, licence: '' } });
+  },
+  async add({ name, data }) {
+    const blob = await fetch(data).then(r => r.blob());
+    return /^data:(audio|video)\//.test(data) ? keep({ id: crypto.randomUUID(), name: safe(String(name).replace(/\.\w+$/, '')), artist: '', licence: '' }, blob) : { no: 'This is not a sound file.' };
+  },
+  async remove({ id }) {
+    const n = await getNow(); await songs('readwrite', s => s.delete(id));
+    const queue = n.queue.filter(t => t.id !== id); if (n.track?.id === id) { await player({ op: 'pause' }); await setNow({ track: null, playing: false, queue }); } else await setNow({ queue });
+    return {};
+  },
+};
+globalThis.sakuraMusic = async m => {
+  if (!Object.hasOwn(music, m?.op)) return {};
+  const beat = setInterval(() => chrome.storage.local.set({ beat: Date.now() }), 10000);      // a long download: the browser stops a quiet background page after 30 s
+  try { return await music[m.op](m); } finally { clearInterval(beat); }
+};
+chrome.runtime.onStartup.addListener(() => setNow({ playing: false }));
+
 const doing = {
+  music: m => globalThis.sakuraMusic(m),
   state: () => chrome.storage.local.get(DEFAULTS),
   // Chat and music open in a small window next to the side bar; a second click brings it back. Ctrl+click: normal tab.
   app: ({ url, full }, tab) => host(url) && (full ? chrome.tabs.create({ url }) : little(host(url), url, 460, tab)),
