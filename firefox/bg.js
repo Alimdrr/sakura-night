@@ -83,6 +83,8 @@ const getNow = async () => ({ ...NOW, ...(await chrome.storage.local.get('now'))
 const setNow = async more => { const now = { ...await getNow(), ...more }; await chrome.storage.local.set({ now }); return now; };
 const light = ({ id, name, artist, url, page, licence, length, saved, art, preview }) => ({ ...(/^data:image\//.test(art) && art.length < 16000 && { art }), ...(preview && { preview: true }), id: String(id), name: String(name).slice(0, 160), artist: String(artist ?? '').slice(0, 100), url, page, licence, length, saved: !!saved });
 const start = async (track, queue, at = 0) => {
+  // Deezer's preview addresses stop working after a while: ask for a new one.
+  if (/^deezer-\d+$/.test(track.id)) track = { ...track, url: await fetch('https://api.deezer.com/track/' + track.id.slice(7), { credentials: 'omit' }).then(r => r.json()).then(t => t.preview || track.url, () => track.url) };
   const n = await setNow({ track, at, playing: true, ...(queue && { queue }) }), r = await player({ op: 'play', track, at, volume: n.volume });
   if (r?.error || !r?.playing) { await setNow({ playing: false }); return { no: 'This one could not be played.' }; }
   return {};
@@ -126,26 +128,45 @@ const inLink = async (url, site) => {
   take(/<meta[^>]+og:audio[^>]+content=["']([^"']+)/gi); take(/<(?:audio|source)[^>]+src=["']([^"']+)/gi); if (!got.size) take(/href=["']([^"']+)/gi);
   return [...got].slice(0, 20).map(u => song(u, got.size === 1 ? title : ''));
 };
-// Every song, by title, artist or words of the lyrics: Apple's public music search. It gives the cover and a 30-second preview; the full song is opened on YouTube.
+// Every song, by title, artist or words of the lyrics: Deezer's and Apple's public music searches together. They give the cover and a 30-second preview; the full song is opened on YouTube or Spotify.
 const cover = async url => {
   try {
     const b = await (await fetch(url, { credentials: 'omit' })).blob(); if (b.size > 11000 || !/^image\/(jpeg|png|webp)$/.test(b.type)) return '';
     return `data:${b.type};base64,` + btoa(String.fromCharCode(...new Uint8Array(await b.arrayBuffer())));      // as text: some sites block pictures from elsewhere
   } catch { return ''; }
 };
-const findSong = async text => {
-  const land = chrome.i18n.getUILanguage().split('-')[1] ?? '';
-  const r = await fetch('https://itunes.apple.com/search?' + new URLSearchParams({ term: text, media: 'music', entity: 'song', limit: 25, ...(/^[A-Z]{2}$/.test(land) && { country: land }) }), { credentials: 'omit' });
-  if (!r.ok) return { no: [403, 429].includes(r.status) ? 'Too many searches. Wait a minute, then try again.' : 'The music search is not answering.' };
-  const seen = new Set(), list = (await r.json()).results.filter(a => { const k = (a.trackName + '|' + a.artistName).toLowerCase(); return /^https:/.test(a.previewUrl ?? '') && !seen.has(k) && seen.add(k); });
-  return { rows: await Promise.all(list.map(async a => light({ id: 'apple-' + a.trackId, name: a.trackName, artist: a.artistName, url: a.previewUrl, page: a.trackViewUrl, licence: '', length: a.trackTimeMillis / 1000, preview: true, art: await cover(a.artworkUrl60 ?? '') }))) };
+const PAGE = 40;
+const fromApple = async text => {
+  const land = new Intl.Locale(chrome.i18n.getUILanguage()).maximize().region ?? 'US';      // 'fr' -> FR: each country has its own songs
+  const r = await fetch('https://itunes.apple.com/search?' + new URLSearchParams({ term: text, media: 'music', entity: 'song', limit: 25, country: land }), { credentials: 'omit' });
+  if (!r.ok) throw new Error('apple ' + r.status);
+  return (await r.json()).results.map(a => ({ id: 'apple-' + a.trackId, name: a.trackName, artist: a.artistName, url: a.previewUrl, page: a.trackViewUrl, length: a.trackTimeMillis / 1000, pic: a.artworkUrl60, rank: 0 }));
+};
+const fromDeezer = async (text, page) => {
+  const r = await (await fetch('https://api.deezer.com/search?' + new URLSearchParams({ q: text, limit: PAGE, index: page * PAGE }), { credentials: 'omit' })).json();
+  if (!r.data) throw new Error('deezer');
+  return Object.assign(r.data.map(a => ({ id: 'deezer-' + a.id, name: a.title, artist: a.artist.name, url: a.preview, page: a.link, length: a.duration, pic: a.album.cover_small, rank: a.rank })), { more: !!r.next });
+};
+const findSong = async (text, page = 0) => {
+  const [d, a] = await Promise.allSettled([fromDeezer(text, page), page ? [] : fromApple(text)]), deezer = d.value ?? [], apple = a.value ?? [];
+  if (!d.value && !a.value) return { no: 'The music search is not answering. Wait a minute, then try again.' };
+  const plain = t => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), ask = plain(text), words = ask.split(' ');
+  const all = new Map();
+  for (let i = 0; i < Math.max(apple.length, deezer.length); i++) for (const t of [apple[i], deezer[i]]) if (t?.name) { const k = plain(t.name) + '|' + plain(t.artist), was = all.get(k); if (was) { was.rank = Math.max(was.rank, t.rank); was.url ||= t.url; } else all.set(k, t); }
+  // First the songs whose title and artist hold every word typed (the exact title, then the best known), then the rest: that is where words of the lyrics lead.
+  const rows = [...all.values()], score = t => { const name = plain(t.name), full = ' ' + name + ' ' + plain(t.artist) + ' '; return name === ask ? 2 : words.every(w => full.includes(' ' + w + ' ')) || full.replace(/ /g, '').includes(ask.replace(/ /g, '')) ? 1 : 0; };
+  if (!page) {
+    const top = rows.find(t => t === apple[0]), hit = rows.filter(score).sort((x, y) => score(y) - score(x) || y.rank - x.rank);
+    const sorted = [...new Set([...hit.slice(0, 1), ...(top && words.length > 3 ? [top] : []), ...hit, ...rows])]; rows.splice(0, rows.length, ...sorted);
+  }
+  return { more: !!deezer.more, rows: await Promise.all(rows.map(async t => light({ ...t, licence: '', preview: true, art: await cover(t.pic ?? '') }))) };
 };
 const music = {
   async now() { const n = await getNow(), p = await player({ op: 'now' }); return { ...n, queue: undefined, ...(p?.loaded ? { at: p.at, length: p.length || n.track?.length, playing: p.playing } : { playing: false, length: n.track?.length }) }; },
   async list() { return { rows: (await songs('readonly', s => s.getAll())).sort((a, b) => b.added - a.added).map(s => ({ ...light(s), size: s.size })) }; },
   // Free-to-use music and sounds from Openverse. Only the words typed here are sent.
-  async find({ text, kind }) {
-    if (kind === 'song') return findSong(String(text).slice(0, 150));
+  async find({ text, kind, page }) {
+    if (kind === 'song') return findSong(String(text).slice(0, 150), Number.isInteger(page) && page > 0 && page < 25 ? page : 0);
     const r = await fetch('https://api.openverse.org/v1/audio/?' + new URLSearchParams({ q: String(text).slice(0, 100), page_size: 20, ...(kind === 'sound' ? { source: 'freesound' } : { category: 'music' }) }), { credentials: 'omit' });
     if (!r.ok) return { no: r.status === 429 ? 'Too many searches. Wait a minute, then try again.' : 'The music search is not answering.' };
     const have = new Set((await songs('readonly', s => s.getAllKeys())));

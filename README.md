@@ -26,7 +26,7 @@
 - Une journée complète en 6 minutes : lever du soleil, journée rose et dorée, crépuscule, nuit étoilée.
 - Un petit samouraï et son chat : il s'entraîne et mange le jour, dort la nuit, et vit chaque jour une aventure différente (suivre un papillon, pêcher, jouer avec un cerf-volant, jouer de la flûte, balayer les pétales).
 - Chaque nuit, un monstre sort du lac : le samouraï se réveille, passe derrière lui en un éclair et le découpe en pétales.
-- Un lecteur de musique dans la barre latérale : recherche par titre, artiste ou paroles (extrait de 30 secondes, morceau complet sur YouTube dans le panneau), recherche et téléchargement de morceaux et de sons libres, ajout de ses propres fichiers ou de liens collés (mp3, Jamendo, archive.org…), playlists, lecture qui continue d'une page à l'autre.
+- Un lecteur de musique dans la barre latérale : recherche par titre, artiste ou paroles (extrait de 30 secondes, morceau complet sur YouTube ou Spotify dans le panneau), recherche et téléchargement de morceaux et de sons libres, ajout de ses propres fichiers ou de liens collés (mp3, Jamendo, archive.org…), playlists, lecture qui continue d'une page à l'autre.
 - WhatsApp, Discord, Spotify, YouTube, Twitch, ChatGPT et Claude s'ouvrent dans un panneau sur le côté du navigateur.
 - Densité, vent, pétales et vitesse réglables.
 - Compatible avec Lively Wallpaper et Wallpaper Engine.
@@ -60,7 +60,7 @@ Firefox 140 ou plus récent, sur ordinateur. Une seule extension contient tout :
 2. Faire glisser le fichier téléchargé dans la fenêtre de Firefox, puis cliquer sur **Ajouter**.
 3. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
 
-L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt. Le lecteur de musique et le panneau des applications arrivent avec la version 1.10.0, en attente de signature.
+L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt. Le lecteur de musique et le panneau des applications arrivent avec la version 1.11.0, en attente de signature.
 
 **Enlever :** ouvrir `about:addons`, puis **Supprimer** dans le menu de l'extension.
 
@@ -81,7 +81,7 @@ L'extension est signée par Mozilla : elle reste installée après la fermeture 
 
 ## Vie privée
 
-- **Extension :** elle doit pouvoir agir sur les pages web pour jouer le son, bloquer les publicités et afficher la barre. Elle n'enregistre pas ce qui est tapé et ne l'envoie nulle part. Une recherche lancée depuis le nouvel onglet passe par le moteur de recherche du navigateur. L'historique, les favoris et les téléchargements sont lus seulement quand on ouvre leur panneau, et ne sont ni enregistrés ni envoyés. Une recherche de musique envoie les mots tapés à Apple (« All songs ») ou à Openverse, et les morceaux viennent de sites comme Jamendo et Freesound ; la musique ajoutée reste sur l'ordinateur. Sur Firefox, les icônes des sites affichés dans le nouvel onglet sont gardées sur l'ordinateur.
+- **Extension :** elle doit pouvoir agir sur les pages web pour jouer le son, bloquer les publicités et afficher la barre. Elle n'enregistre pas ce qui est tapé et ne l'envoie nulle part. Une recherche lancée depuis le nouvel onglet passe par le moteur de recherche du navigateur. L'historique, les favoris et les téléchargements sont lus seulement quand on ouvre leur panneau, et ne sont ni enregistrés ni envoyés. Une recherche de musique envoie les mots tapés à Deezer et Apple (« All songs ») ou à Openverse, et les morceaux viennent de sites comme Jamendo et Freesound ; la musique ajoutée reste sur l'ordinateur. Sur Firefox, les icônes des sites affichés dans le nouvel onglet sont gardées sur l'ordinateur.
 - **`keys/` :** le programme ne voit pas quelles touches sont utilisées. Windows lui signale seulement qu'un champ de texte de Chrome a changé.
 
 ## Crédits

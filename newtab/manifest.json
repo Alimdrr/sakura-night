@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ASCII Sakura Night - New Tab",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "ASCII cherry-blossom new tab, side bar, music player, ad blocker and soft typing clicks with pink letters.",
   "chrome_url_overrides": {
     "newtab": "newtab.html"

@@ -107,7 +107,7 @@
       let drag = false, tab = 'mine', kind = 'song', inside = null, list = [], on = '', turn = 0, timer, shown = '';
       const look = async () => {
         const n = await ask('now'); if (panel?.box !== pane || !n || n.error || !('loop' in n)) return;
-        title.textContent = n.track?.name ?? 'Nothing playing'; const pic = n.track?.art ?? ''; if ((face.getAttribute('src') ?? '') !== pic) { if (pic) face.src = pic; else face.removeAttribute('src'); face.hidden = !pic; } store = n.track?.preview ? n.track.page ?? '' : ''; artist.style.cursor = store ? 'pointer' : ''; artist.title = store ? 'Open in Apple Music' : ''; artist.textContent = n.track ? [n.track.artist, n.track.preview ? '30 s preview, Apple Music' : n.track.licence].filter(Boolean).join(' \u00b7 ') : 'Choose a song below';
+        title.textContent = n.track?.name ?? 'Nothing playing'; const pic = n.track?.art ?? ''; if ((face.getAttribute('src') ?? '') !== pic) { if (pic) face.src = pic; else face.removeAttribute('src'); face.hidden = !pic; } store = n.track?.preview ? n.track.page ?? '' : ''; artist.style.cursor = store ? 'pointer' : ''; artist.title = store ? 'Open its page' : ''; artist.textContent = n.track ? [n.track.artist, n.track.preview ? '30 s preview, ' + (/^deezer/.test(n.track.id) ? 'Deezer' : 'Apple Music') : n.track.licence].filter(Boolean).join(' \u00b7 ') : 'Choose a song below';
         if (!drag) { place.max = n.length || 1; place.value = n.at || 0; t0.textContent = mmss(n.at); } t1.textContent = mmss(n.length); if (root.activeElement !== loud) loud.value = n.volume;
         if (shown !== String(n.playing)) { shown = String(n.playing); big.replaceChildren(icon(n.playing ? 'pause' : 'play')); }
         loop.className = 'loop ' + (n.loop === 'off' ? 'no' : 'on') + (n.loop === 'one' ? ' one' : ''); loop.title = { all: 'Repeat: everything', one: 'Repeat: this song', off: 'Repeat: off' }[n.loop]; loop.setAttribute('aria-label', loop.title);
@@ -116,12 +116,13 @@
       place.addEventListener('input', () => { drag = true; t0.textContent = mmss(+place.value); });
       place.addEventListener('change', async () => { await ask('seek', { at: +place.value }); drag = false; look(); });
       loud.addEventListener('input', () => ask('volume', { volume: +loud.value })); loud.addEventListener('change', () => loud.blur());
+      const spotify = words => { ask('hush'); openApp('https://open.spotify.com/', false, 'https://open.spotify.com/search/' + encodeURIComponent(words)); };
       const youtube = words => { ask('hush'); openApp('https://www.youtube.com/', false, 'https://www.youtube.com/results?search_query=' + encodeURIComponent(words)); };
       const row = t => {
         const r = el('div', 'song' + (t.id === on ? ' on' : '')), b = el('button'), name = el('span', 'name', t.name); r.song = t.id; b.type = 'button'; b.title = 'Play ' + t.name;
         const under = [t.artist, t.licence].filter(Boolean).join(' \u00b7 '); if (under) name.append(el('span', '', under));
         if (t.art) { const pic = el('img', 'art'); pic.alt = ''; pic.src = t.art; b.append(pic, name); } else b.append(icon('play'), name); if (t.length) b.append(el('small', '', mmss(t.length)));
-        b.addEventListener('click', async e => { if (!e.isTrusted) return; note(); const a = await ask('play', { track: t, queue: list }); note(a?.no ?? (a?.error ? 'This one could not be played.' : t.preview ? 'This is a 30-second preview. For the full song, press the YouTube button.' : '')); look(); });
+        b.addEventListener('click', async e => { if (!e.isTrusted) return; note(); if (t.preview && !t.url) return youtube(t.name + ' ' + t.artist); const a = await ask('play', { track: t, queue: list.filter(x => !x.preview || x.url) }); note(a?.no ?? (a?.error ? 'This one could not be played.' : t.preview ? 'This is a 30-second preview. For the full song, press the YouTube button.' : '')); look(); });
         const whole = t.preview ? [key('tube', 'Full song on YouTube', () => youtube(t.name + ' ' + t.artist))] : [];
         if (inside) {
           r.append(b, ...whole, key('up', 'Move up', async () => { const i = list.indexOf(t); if (i > 0) { await ask('listMove', { id: inside, song: t.id, to: i - 1 }); fill(true); } }), key('less', 'Take out of this playlist', async () => { await ask('listFlip', { id: inside, track: t }); fill(true); }));
@@ -188,7 +189,14 @@
         if (mine !== turn) return; list = r?.rows ?? [];
         const empty = r?.no ?? (!r?.rows ? 'Refresh this page, then try again.' : text ? 'Nothing found.' : tab === 'mine' ? 'No music yet. Download some in Find, or add files from your PC.' : kind === 'song' ? 'Type a title, an artist, or a few words of the lyrics.' : 'Type a style: lofi, piano, rain\u2026 Everything here is free to download.');
         rows.replaceChildren(...(list.length ? list.map(row) : [el('p', '', empty)]));
-        if (tab === 'find' && kind === 'song' && text) rows.append(line('tube', 'Not there? Search it on YouTube', '', () => youtube(text))); rows.scrollTop = 0;
+        if (tab === 'find' && kind === 'song' && text) {
+          const ends = [line('tube', 'Search it on YouTube', '', () => youtube(text)), line('music', 'Search it on Spotify', '', () => spotify(text))]; rows.append(...ends);
+          let page = 0; const next = line('add', 'More songs', '', async () => {
+            if (next.disabled) return; next.disabled = true; next.style.opacity = .5; const m = await ask('find', { text, kind, page: ++page }); if (mine !== turn) return; next.disabled = false; next.style.opacity = '';
+            const have = new Set(list.map(t => t.id)), fresh = (m?.rows ?? []).filter(t => !have.has(t.id)); list.push(...fresh); next.before(...fresh.map(row)); if (m?.no) page--, note(m.no); else if (!m?.more) next.remove();
+          });
+          if (r?.more) ends[0].before(next);
+        } rows.scrollTop = 0;
       };
       const tabs = el('div', 'tabs'), kinds = el('div', 'tabs'), toggles = (box, names, get, set) => { box.replaceChildren(...names.map(([id, text]) => { const b = el('button', '', text); b.type = 'button'; b.setAttribute('aria-pressed', get() === id); b.addEventListener('click', e => { if (e.isTrusted) set(id); }); return b; })); };
       const pick = id => { tab = id; note(); input.value = ''; input.placeholder = hint[tab]; input.setAttribute('aria-label', input.placeholder); inside = null; kinds.style.display = tab === 'find' ? '' : 'none'; head.style.display = tab === 'lists' ? '' : 'none'; input.style.display = tab === 'lists' ? 'none' : ''; toggles(tabs, [['mine', 'My music'], ['lists', 'Playlists'], ['find', 'Find']], () => tab, pick); fill(); if (tab !== 'lists') input.focus(); };
