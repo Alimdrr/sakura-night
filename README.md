@@ -29,12 +29,24 @@
 
 **Fond d'écran :** ouvrir `web/index.html` dans un navigateur récent.
 
-**Extension Chrome :**
-1. Ouvrir `chrome://extensions` et activer le **mode développeur**.
-2. Cliquer sur **Charger l'extension non empaquetée**.
-3. Choisir le dossier `newtab/`.
+### Installer sur Chrome
 
-Pour le thème de couleurs, refaire les mêmes étapes avec le dossier `theme/`.
+Environ 2 minutes, sans compte GitHub.
+
+1. En haut de cette page, cliquer sur le bouton vert **Code**, puis sur **Download ZIP**.
+2. Faire un clic droit sur le fichier ZIP, choisir **Extraire tout**, puis ranger le dossier à un endroit définitif (par exemple Documents). Chrome lit l'extension depuis ce dossier : s'il est supprimé, elle ne fonctionne plus.
+3. Dans Chrome, écrire `chrome://extensions` dans la barre d'adresse et appuyer sur Entrée.
+4. Activer le **mode développeur**, en haut à droite.
+5. Cliquer sur **Charger l'extension non empaquetée** et choisir le dossier `theme` : les onglets et la barre d'outils passent en prune et rose.
+6. Cliquer encore sur **Charger l'extension non empaquetée** et choisir le dossier `newtab` : nouvel onglet animé, barre latérale, bloqueur de publicités et bruit de touches.
+
+Il faut choisir `theme` et `newtab` eux-mêmes, pas le grand dossier qui les contient. Chacun peut s'installer sans l'autre.
+
+**Mettre à jour :** télécharger de nouveau le ZIP et remplacer les fichiers au même endroit, puis ouvrir un nouvel onglet.
+
+**Enlever :** pour les couleurs, Paramètres > Apparence > **Rétablir le thème par défaut**. Pour le reste, bouton **Supprimer** de l'extension dans `chrome://extensions`.
+
+### Le reste
 
 **Windows 11 :**
 1. Placer ce dépôt dans `C:\SakuraNight` (les fichiers utilisent ce chemin).
@@ -49,7 +61,7 @@ Pour le thème de couleurs, refaire les mêmes étapes avec le dossier `theme/`.
 
 ## Vie privée
 
-- **Extension :** elle doit pouvoir agir sur les pages web pour jouer le son, bloquer les publicités et afficher la barre. Elle n'enregistre pas ce qui est tapé et ne l'envoie nulle part. Une recherche lancée depuis le nouvel onglet passe par le moteur de recherche du navigateur.
+- **Extension :** elle doit pouvoir agir sur les pages web pour jouer le son, bloquer les publicités et afficher la barre. Elle n'enregistre pas ce qui est tapé et ne l'envoie nulle part. Une recherche lancée depuis le nouvel onglet passe par le moteur de recherche du navigateur. L'historique, les favoris et les téléchargements sont lus seulement quand on ouvre leur panneau, et ne sont ni enregistrés ni envoyés.
 - **`keys/` :** le programme ne voit pas quelles touches sont utilisées. Windows lui signale seulement qu'un champ de texte de Chrome a changé.
 
 ## Crédits
