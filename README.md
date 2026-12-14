@@ -22,7 +22,7 @@
 
 - Arbre, lac, lune, pétales et décor générés par le code, sans image de fond.
 - Des dizaines de milliers de caractères affichés en temps réel.
-- Une journée complète en 6 minutes : lever du soleil, plein jour, coucher du soleil, nuit étoilée.
+- Une journée complète en 6 minutes : lever du soleil, journée rose et dorée, crépuscule, nuit étoilée.
 - Un petit samouraï et son chat : il s'entraîne et mange le jour, dort la nuit, et vit chaque jour une aventure différente (suivre un papillon, pêcher, jouer avec un cerf-volant, jouer de la flûte, balayer les pétales).
 - Densité, vent, pétales et vitesse réglables.
 - Compatible avec Lively Wallpaper et Wallpaper Engine.

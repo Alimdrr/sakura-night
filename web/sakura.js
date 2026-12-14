@@ -277,6 +277,25 @@
         });
       }
     }
+    // extra blossoms where the crown is thin: they borrow the sway of the nearest branch tip, so they move with the tree
+    const fr = mulberry32(seed ^ 0x2f6e2b1);
+    const thin = new Float32Array(GW * GH); for (let i = 0; i < thin.length; i++) thin[i] = dens[i] / dmax;
+    const filled = new Float32Array(GW * GH);
+    for (let k = 0, left = 760; k < 16000 && left > 0; k++) {
+      const x = (fr() * 2 - 1) * ENV.rx * 0.84, y = ENV.cy + (fr() * 2 - 1) * ENV.ry * 0.86, e = Math.hypot(x / (ENV.rx * 0.84), (y - ENV.cy) / (ENV.ry * 0.86));
+      if (e > 1 || y > ENV.cy + ENV.ry * (0.12 + 0.5 * Math.abs(x) / ENV.rx)) continue; // stays above the open space round the trunk
+      const gi = clamp(Math.round((y - gy0) / DG), 0, GH - 1) * GW + clamp(Math.round((x - gx0) / DG), 0, GW - 1);
+      let near = null, nd = 1e9; for (const cl of clusters) { const d = (cl.x - x) ** 2 + (cl.y - y) ** 2; if (d < nd) { nd = d; near = cl; } }
+      if (nd > 0.02) continue;
+      let ts = 0, tn = 0; for (const cl of clusters) { const d = (cl.x - x) ** 2 + (cl.y - y) ** 2; if (d < 0.0036) { ts += cl.tone; tn++; } }
+      const dark = tn > 0 && ts / tn < 0.5; // dense but in the shade: needs flowers in front
+      if (!dark && thin[gi] > 0.2) continue; if (dark && filled[gi] > 0.34) continue;
+      left--;
+      const R = 0.017 + fr() * 0.016, z = dark ? 0.06 + fr() * 0.06 : -0.03 + fr() * 0.07, big = nz.fbm(x * 5 + 3, y * 6 + 8, 3), tone = clamp(0.56 + 0.34 * big + 0.16 * (ENV.cy - y) / ENV.ry + (fr() - 0.5) * 0.2, 0.3, 0.86);
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const q = gi + dy * GW + dx; if (q >= 0 && q < thin.length) { thin[q] += 0.16 / (1 + dx * dx + dy * dy); filled[q] += 0.16 / (1 + dx * dx + dy * dy); } }
+      const n = Math.round(3 + Math.pow(R / 0.0085, 2) * 0.5);
+      for (let j = 0; j < n; j++) { const a = fr() * Math.PI * 2, rr = R * Math.sqrt(fr()); puffs.push({ x: x + Math.cos(a) * rr * 1.3, y: y + Math.sin(a) * rr * 0.85, r: 0.005 + fr() * 0.006, z: z + (1 - rr / R) * R * 0.6, tone, pal: (fr() - 0.5) * 0.12, flex: near.flex, ph: near.ph, flower: fr() < 0.7, seed: fr() * 100, h: fr() }); }
+    }
     // bounding box of everything that must stay on screen
     const bb = { x0: 1e9, x1: -1e9, y0: 1e9 };
     for (const s of segs) { const r = Math.max(s.ra, s.rb); bb.x0 = Math.min(bb.x0, s.ax - r, s.bx - r); bb.x1 = Math.max(bb.x1, s.ax + r, s.bx + r); bb.y0 = Math.min(bb.y0, s.ay - r, s.by - r); }
@@ -606,6 +625,24 @@
       }
     }
 
+    // ---- the mass of the crown: soft pink blocks behind the blossoms, only visible in daylight, so the sky does not show through
+    const mass = [];
+    { const K = 4, cov = [0, 1, 2, 3].map(() => new Float32Array(N));
+      for (let i = 0; i < N; i++) { const o = i * STRIDE; if (used[i] && data[o + 11] === 0 && data[o + 10] > 0) { cov[0][i] = 1; cov[1][i] = Math.max(data[o + 4], data[o + 5]) * data[o + 7]; cov[2][i] = data[o + 8]; cov[3][i] = data[o + 9]; } }
+      const tmp = new Float32Array(N), Kx = Math.round(K / 0.58);
+      for (const f of cov) for (let pass = 0; pass < 2; pass++) {
+        for (let r = 0; r < rows; r++) { let a = 0; for (let c = -Kx; c < cols; c++) { if (c + Kx < cols) a += f[r * cols + c + Kx]; if (c - Kx - 1 >= 0) a -= f[r * cols + c - Kx - 1]; if (c >= 0) tmp[r * cols + c] = a / (2 * Kx + 1); } }
+        for (let c = 0; c < cols; c++) { let a = 0; for (let r = -K; r < rows; r++) { if (r + K < rows) a += tmp[(r + K) * cols + c]; if (r - K - 1 >= 0) a -= tmp[(r - K - 1) * cols + c]; if (r >= 0) f[r * cols + c] = a / (2 * K + 1); } }
+      }
+      for (let i = 0; i < N; i++) { const v = cov[0][i]; if (v < 0.22) continue; const r = (i / cols) | 0, c = i % cols, py = (r + 0.5) * ch; if (py >= waterY || py >= mound[c]) continue;
+        const a = sstep(0.22, 0.5, v), k = clamp(cov[1][i] / v * 1.15 + (ih(c, r, 55) - 0.5) * 0.1, 0, 1);
+        mass.push([(c + 0.5) * cw, py, GI.BLK, 1.06, lerp(0.60, 1.02, k), lerp(0.26, 0.62, k), lerp(0.44, 0.75, k), a, cov[2][i] / v, cov[3][i] / v, -9, 0, 0, 1]); }
+      for (let i = 0; i < N; i++) { const o = i * STRIDE; if (!used[i] || !lay[i] || data[o + 11] !== 0 || data[o + 10] !== 0) continue; // trunk and branches: solid wood
+        let w = 0; for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) { const q = i + y * cols + x; if (q >= 0 && q < N && used[q] && data[q * STRIDE + 11] === 0 && data[q * STRIDE + 10] === 0) w++; }
+        const a = 0.94 * Math.max(sstep(22, 31, w), 1 - sstep(0.12, 0.34, cov[0][i])); if (a < 0.05) continue; // thin twigs inside the crown stay plain letters
+        const k = clamp(Math.max(data[o + 4], data[o + 5], data[o + 6]), 0, 1); mass.push([data[o], data[o + 1], GI.BLK, 1.04, 0.30 + 0.16 * k, 0.11 + 0.09 * k, 0.21 + 0.12 * k, a, data[o + 8], data[o + 9], -9, 0, 0, 1]); }
+    }
+
     // ---- lanterns on the torii and on the pagoda eaves (warm, flickering)
     const lantern = (x, y, sc) => decor.push([x, y, GI.o, sc, 1.0, 0.58, 0.36, 1, 0.3, 0, ih(x | 0, y | 0, 77) * 6.28, 1, 0, 1]);
     for (const sx of [-1, 1]) lantern(tor.x + sx * tor.h * 0.2, tor.y - tor.h * 0.52, 0.9);
@@ -650,7 +687,7 @@
     const blk = GI.BLK, mkBack = list => { const out = []; for (const i of list) if (hasBack[i]) { const o = i * STRIDE; out.push([data[o], data[o + 1], blk, 1, back[i * 4] * back[i * 4 + 3], back[i * 4 + 1] * back[i * 4 + 3], back[i * 4 + 2] * back[i * 4 + 3], back[i * 4 + 3], 0, 0, 0, data[o + 11] === 7 ? 7 : 1, 0, 1]); } return out; };
     for (let i = 0; i < N; i++) if (hasBack[i] && !used[i]) { used[i] = 0; }
     const farB = mkBack(far), nearB = mkBack(near);
-    const total = clouds.length + farB.length + far.length + moonList.length + refl.length + nearB.length + near.length + decor.length;
+    const total = clouds.length + farB.length + far.length + moonList.length + refl.length + mass.length + nearB.length + near.length + decor.length;
     const inst = new Float32Array(total * STRIDE);
     let j = 0;
     for (const d of clouds) { inst.set(d, j); j += STRIDE; }
@@ -658,13 +695,14 @@
     for (const i of far) { inst.set(data.subarray(i * STRIDE, i * STRIDE + STRIDE), j); j += STRIDE; }
     for (const d of moonList) { inst.set(d, j); j += STRIDE; }
     for (const d of refl) { inst.set(d, j); j += STRIDE; }
+    for (const d of mass) { inst.set(d, j); j += STRIDE; }
     for (const d of nearB) { inst.set(d, j); j += STRIDE; }
     for (const i of near) { inst.set(data.subarray(i * STRIDE, i * STRIDE + STRIDE), j); j += STRIDE; }
     for (const d of decor) { inst.set(d, j); j += STRIDE; }
     // landing surfaces for petals
     const surf = new Float32Array(cols), isWater = new Uint8Array(cols);
     for (let c = 0; c < cols; c++) { const s = Math.min(mound[c], cliff[c]); surf[c] = Math.min(s, waterY); isWater[c] = s >= waterY ? 1 : 0; }
-    const ranges = { clouds: [0, clouds.length], far: [clouds.length, farB.length + far.length + moonList.length], near: [clouds.length + farB.length + far.length + moonList.length, refl.length + nearB.length + near.length + decor.length] };
+    const ranges = { clouds: [0, clouds.length], far: [clouds.length, farB.length + far.length + moonList.length], near: [clouds.length + farB.length + far.length + moonList.length, refl.length + mass.length + nearB.length + near.length + decor.length] };
     const stats = { cols, rows, cells: N, glyphs: total, clouds: clouds.length, reflections: refl.length, decor: decor.length, ms: Math.round(performance.now() - t0) };
     return { inst, ranges, cx: cxPx, wy, cw, ch, cols, rows, U, surf, isWater, waterY, blossomPts: new Float32Array(blossomPts), tree: { x: wx(0), y: wy(ENV.cy) }, top: wy(bb.y0), canopy: { l: cxPx + bb.x0 * U, r: cxPx + bb.x1 * U }, base: { x: baseX, y: baseY }, moon, stats };
   }
@@ -743,10 +781,11 @@ void main(){
   vec2 cell = vec2(mod(idx, uAtlas.x), floor(idx / uAtlas.x));
   vUV = (cell + aCorner + 0.5) / uAtlas;
   vec3 rgb = aC.rgb * bright;
-  if (kind > 6.5) rgb = mix(rgb, vec3(1.18,0.86,0.5) + rgb*vec3(0.42,0.34,0.2), uSun);           // by day the same disc is the sun
+  if (kind < 0.5 && shim < -5.0) { alpha *= smoothstep(0.02, 0.5, uDay); rgb = aC.rgb * uGlobal * mix(0.3, 1.06, smoothstep(0.35, 1.0, uDay)); }                  // the mass of the crown
+  else if (kind > 6.5) rgb = mix(rgb, vec3(1.55,0.86,0.46) + rgb*vec3(0.4,0.22,0.12), uSun);           // by day the same disc is the sun
   else if (kind > 0.5 && kind < 1.5 && shim < -5.0) alpha *= 1.0 - uDay;                        // stars
   else { float l = max(aC.r, max(aC.g, aC.b)); rgb = mix(rgb * (1.0 + 0.12*uDay), uWash.rgb * (0.72 + 0.95*l), uWash.a * uDay);
-    if (kind < 0.5 && shim > 0.0) rgb = mix(rgb, vec3(1.12,0.62,0.82) * (0.66 + 0.5*l), 0.6*uDay);  // the canopy fills out in daylight
+    if (kind < 0.5 && shim > 0.0) rgb = mix(rgb, vec3(1.2,0.74,0.88) * (0.34 + 0.8*l), 0.55*uDay);  // the canopy fills out in daylight
     else if (kind < 1.5 && uWash.a < 0.01) rgb = rgb * (1.0 + 0.45*uDay) + vec3(0.11,0.065,0.085) * aC.a * uDay; }
   vCol = vec4(rgb, alpha);
 }`;
@@ -770,13 +809,13 @@ vec3 sky(vec2 p){
   float t = p.y / uRes.y;
   vec3 col = mix(vec3(0.004,0.003,0.012), vec3(0.014,0.008,0.03), smoothstep(0.0, 0.6, t));
   col = mix(col, vec3(0.06,0.018,0.07), smoothstep(0.5, 0.88, t));
-  vec3 dayc = mix(vec3(0.17,0.34,0.66), vec3(0.40,0.58,0.86), smoothstep(0.0, 0.42, t));
-  dayc = mix(dayc, vec3(0.93,0.76,0.82), smoothstep(0.30, 0.66, t));
+  vec3 dayc = mix(vec3(0.60,0.44,0.80), vec3(1.0,0.60,0.72), smoothstep(0.0, 0.36, t));
+  dayc = mix(dayc, vec3(1.18,0.85,0.70), smoothstep(0.24, 0.60, t));
   col = mix(col, dayc, uDay);
   vec2 dm = (p - uMoon.xy) / uRes.y; float rm = length(dm);
   col += mix(vec3(0.55,0.45,0.7), vec3(2.2,1.35,0.6), uDay) * (0.09*exp(-rm*rm*45.0) + 0.025*exp(-rm*5.0)) * uMoonI * (1.0 - 0.5*uDawn*(1.0-uDay));
   float hzn = smoothstep(0.2, 0.64, t) * (1.0 - smoothstep(0.64, 0.66, t));
-  col += uDawn * (1.0 + 0.25*uDay) * (vec3(0.03,0.02,0.07) * (1.0 - t) + vec3(0.06,0.03,0.1) * t + vec3(0.55,0.16,0.22) * hzn * hzn * hzn + vec3(0.25,0.12,0.05) * pow(hzn, 8.0));
+  col += uDawn * (1.0 - 0.9*uDay) * (vec3(0.03,0.02,0.07) * (1.0 - t) + vec3(0.06,0.03,0.1) * t + vec3(0.55,0.16,0.22) * hzn * hzn * hzn + vec3(0.25,0.12,0.05) * pow(hzn, 8.0));
   vec2 dir = normalize(p - uMoon.xy + 1e-3);
   float rays = smoothstep(0.5, 1.0, vnoise(dir*7.0 + vec2(uFog.x*0.15, 3.0)));
   col += vec3(0.35,0.22,0.5) * 0.03 * rays * exp(-rm*2.5) * uRay;
@@ -797,7 +836,7 @@ void main(){
   } else {
     float dy = p.y - uWater;
     vec2 m = vec2(p.x + (vnoise(vec2(p.y*0.08, uFog.x*3.0))-0.5)*uU*0.02, uWater - dy*1.1);
-    col = sky(m) * 0.55;
+    col = sky(m) * mix(vec3(0.55), vec3(0.74,0.60,0.80), uDay);
     float streak = exp(-pow((p.x - uBase.x)/(uU*0.22), 2.0));
     col += vec3(0.7,0.08,0.35) * 0.16 * streak * exp(-dy/(uU*0.12)) * (0.7 + 0.6*vnoise(vec2(p.x*0.05, p.y*0.4 - uFog.x*8.0)));
     float ms = exp(-pow((p.x - uMoon.x)/(uMoon.z*0.9), 2.0));
@@ -826,7 +865,7 @@ void main(){
   vec2 db = (p - uBase) / (uU*vec2(0.55, 0.2));
   float pink = exp(-dot(db,db));
   vec3 c = mix(vec3(0.16,0.08,0.24), vec3(0.6,0.12,0.38), pink*0.8) * (0.8 + 0.4*uPulse);
-  c = mix(c, vec3(0.80,0.68,0.80), 0.8*uDay);
+  c = mix(c, vec3(1.0,0.74,0.66), 0.8*uDay);
   a = clamp(a * (1.0 + 0.7*uGustF), 0.0, 0.7) * (1.0 - 0.45*uDay);
   o = vec4(c*a, a*0.55);
 }`;
@@ -1102,7 +1141,7 @@ void main(){
 
   // ------------------------------------------------------------------ wind, light, time
   const DAY = 360;
-  let day = 0, sunUp = 0, moonX = 0, moonA = 1, moonY = 0, todNow = 0, evT = -1e9, nextEv = 45, evEnv = 0, burst = false, breath = 0, dawn = 0, moonI = 1, camX = 0, camY = 0, camZ = 1, simT = 0, windX = 0.5, gust = 0, lean = 0.2, light = 1, pulse = 0, cloudA = 0, cloudB = 0;
+  let day = 0, sunHid = 0, sunUp = 0, moonX = 0, moonA = 1, moonY = 0, todNow = 0, evT = -1e9, nextEv = 45, evEnv = 0, burst = false, breath = 0, dawn = 0, moonI = 1, camX = 0, camY = 0, camZ = 1, simT = 0, windX = 0.5, gust = 0, lean = 0.2, light = 1, pulse = 0, cloudA = 0, cloudB = 0;
   const FREQ = [0.82, 1.43, 2.55, 1.3, 0.21, 0.53];
   const ph = [0, 0, 0, 0, 0, 0];
   function updateWind(dt) {
@@ -1128,12 +1167,13 @@ void main(){
     const mp = clamp(sunUp ? (sunT + 6) / 222 : (T - 219) / 134, 0, 1);
     if (scene) {
       moonX = W * lerp(0.06, 0.92, mp) - scene.moon.x;
-      moonY = H * (0.115 + 0.3 * (2 * mp - 1) * (2 * mp - 1)) - scene.moon.y;
+      moonY = H * (sunUp ? 0.27 + 0.145 * (2 * mp - 1) * (2 * mp - 1) : 0.115 + 0.3 * (2 * mp - 1) * (2 * mp - 1)) - scene.moon.y;
     }
     moonA = sstep(0, 0.07, mp) * (1 - sstep(0.92, 1, mp));
     if (scene) { // slips behind the blossoms: only a soft glow filters through the canopy
       const mxNow = scene.moon.x + moonX, pad = scene.moon.r * 1.2, c = scene.canopy;
       const inside = Math.min(mxNow - c.l, c.r - mxNow);
+      sunHid = sunUp * sstep(pad * 0.9, pad * 2.2, inside); // behind the crown only its light is seen
       moonA *= 1 - (sunUp ? 0.12 : 0.82) * sstep(-pad, pad * 1.5, inside);
     }
     lean += (clamp(windX * 0.45, -0.8, 0.8) - lean) * Math.min(1, dt * 0.7);
@@ -1479,7 +1519,7 @@ void main(){
     gl.uniform2f(g.u.uCloud, cloudA, cloudB);
     const lx = scene.tree.x + Math.sin(simT * 0.011) * U * 0.55, ly = scene.tree.y + Math.cos(simT * 0.017) * U * 0.12 - U * 0.05;
     gl.uniform4f(g.u.uLight, lx, ly, 0.1 + 0.35 * pulse, 0.3);
-    gl.uniform1f(g.u.uGlobal, light * (1 + 0.08 * dawn) * (0.9 + 0.1 * moonI)); gl.uniform3f(g.u.uMoonOff, moonX, moonY, moonA); gl.uniform1f(g.u.uDay, day); gl.uniform1f(g.u.uSun, sunUp);
+    gl.uniform1f(g.u.uGlobal, light * (1 + 0.08 * dawn) * (0.9 + 0.1 * moonI)); gl.uniform3f(g.u.uMoonOff, moonX, moonY, moonA * (1 - sunHid)); gl.uniform1f(g.u.uDay, day); gl.uniform1f(g.u.uSun, sunUp);
     gl.uniform1f(g.u.uRipple, 1 + 2.2 * evEnv + 0.5 * gust); gl.uniform1f(g.u.uBreath, breath); gl.uniform2f(g.u.uBasePt, scene.base.x, scene.base.y);
     gl.uniform2f(g.u.uAtlas, ATLAS_COLS, ATLAS_ROWS);
   }
@@ -1498,8 +1538,8 @@ void main(){
     fsPass(P.bgup, RT.scene, u => { bindTex(0, RT.bg.tex); gl.uniform1i(u.uTex, 0); gl.uniform1f(u.uSeed, seed); });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     setGlyphUniforms();
-    layer(0.3, 0.75, .6, .54, .74, .86); drawRange(VAOs.far, R.far[1]);
-    layer(0.18, 0.5, 1.0, .9, .97, .95); drawRange(VAOs.clouds, R.clouds[1]);
+    layer(0.3, 0.75, .70, .42, .58, .86); drawRange(VAOs.far, R.far[1]);
+    layer(0.18, 0.5, 1.0, .84, .80, .95); drawRange(VAOs.clouds, R.clouds[1]);
     gl.disable(gl.BLEND);
     fsPass(P.fog, RT.fog, u => {
       gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uU, U); gl.uniform2f(u.uBase, scene.base.x, scene.base.y); gl.uniform1f(u.uWater, scene.waterY);
@@ -1514,7 +1554,7 @@ void main(){
     layer(1.7, 0.3); drawRange(petalVAOs[2], PS.n - PS.nMidEnd);
     gl.disable(gl.BLEND);
     if (CFG.bloom) {
-      fsPass(P.bright, RT.q1, u => { bindTex(0, RT.scene.tex); gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uTexel, 1 / W, 1 / H); gl.uniform1f(u.uThr, 0.3 + 0.62 * Math.max(day, 0.3 * dawn)); });
+      fsPass(P.bright, RT.q1, u => { bindTex(0, RT.scene.tex); gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uTexel, 1 / W, 1 / H); gl.uniform1f(u.uThr, 0.3 + 0.58 * Math.max(Math.min(1, day * 1.5), 0.3 * dawn)); });
       const blur = (src, dst, dx, dy) => fsPass(P.blur, dst, u => { bindTex(0, src.tex); gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uDir, dx / src.w, dy / src.h); });
       const lx = (scene.tree.x + camX) / W, ly = 1 - Math.max(0, scene.top - H * 0.06) / H;
       fsPass(P.rays, RT.rays, u => { bindTex(0, RT.q1.tex); gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uLight, lx + 0.04 * Math.sin(simT * 0.013), ly); gl.uniform1f(u.uDensity, 0.42); });
