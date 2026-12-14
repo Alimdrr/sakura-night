@@ -36,7 +36,7 @@
   const link = () => {
     port = chrome.runtime.connect({ name: 'tube' }); said = '';
     port.onMessage.addListener(m => { if (Object.hasOwn(run, m.op)) run[m.op](m); tell(); });
-    port.onDisconnect.addListener(() => setTimeout(() => { try { link(); } catch { clearInterval(clock); } }, 1000));
+    port.onDisconnect.addListener(() => setTimeout(() => { try { link(); } catch { clearInterval(clock); video()?.pause(); } }, 1000));
   };
   const hello = async left => {
     const r = await chrome.runtime.sendMessage({ do: 'tube' }); if (!r?.ours) { if (left) setTimeout(() => hello(left - 1).catch(() => {}), 500); return; }

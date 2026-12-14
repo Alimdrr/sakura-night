@@ -102,21 +102,32 @@ chrome.runtime.onConnect.addListener(async port => {
   tube = { ...tube, port, status: 'search' };
   port.onDisconnect.addListener(() => { if (tube?.port === port) tube = { ...tube, port: null, status: 'closed', playing: false }; });
   port.onMessage.addListener(async m => {
-    if (tube?.port !== port) return;
+    if (tube?.port !== port) return; tube.heard = Date.now();
     const n = await getNow(); if (!n.track?.preview) { if (m.playing && n.playing) push({ op: 'pause' }); return; }
     if (m.ended) { await step(1, true); return; }
     if (m.asleep) wake(port.sender.tab);
     const fresh = m.id && m.id !== tube.id; Object.assign(tube, m);
     if (fresh) push({ op: 'volume', volume: n.volume });
+    if (tube.resume && m.status === 'ok' && m.playing && m.length) { push({ op: 'seek', at: tube.resume }); tube.resume = 0; }
     if (m.status === 'ok' && n.playing !== m.playing) await setNow({ playing: m.playing, at: m.at });
   });
   const n = await getNow(); if (n.track?.preview) port.postMessage({ op: 'want', want: { at: n.since, length: n.track.length } });
 });
 const tubeTab = async () => { const { tubeTab: id } = await chrome.storage.session.get('tubeTab'); return id && await chrome.tabs.get(id).then(() => id, () => 0); };
-const startTube = async (track, queue) => {
+// The browser may freeze a quiet tab: when no answer comes, the page is loaded again, and after that a new tab is opened.
+const guard = (since, go, left, after) => setTimeout(async () => {
+  const n = await getNow(); if (n.since !== since || !n.track?.preview || (tube?.port && tube.status !== 'search')) return;
+  const id = await tubeTab(); if (!id) return;      // you closed it
+  if (left) await chrome.tabs.update(id, { url: go }).catch(() => {});
+  else { await chrome.tabs.remove(id).catch(() => {}); await chrome.storage.session.set({ tubeTab: (await chrome.tabs.create({ url: go, pinned: true, active: false })).id }); return; }
+  guard(since, go, left - 1, 20000);
+}, after);
+const startTube = async (track, queue, resume = 0) => {
   await player({ op: 'pause' }); const since = Date.now(), go = goOf(track); await setNow({ track, at: 0, playing: true, since, ...(queue && { queue }) });
-  if (tube) Object.assign(tube, { status: tube.port ? 'search' : 'closed', at: 0, length: 0, playing: false, id: '' });
-  if (push({ op: 'go', go, want: { at: since, length: track.length } })) return {};
+  if (tube) Object.assign(tube, { status: tube.port ? 'search' : 'closed', at: 0, length: 0, playing: false, id: '' }); else tube = { port: null, status: 'closed' };
+  tube.resume = resume;
+  if (push({ op: 'go', go, want: { at: since, length: track.length } })) { guard(since, go, 1, 7000); return {}; }
+  guard(since, go, 1, 20000);
   const id = await tubeTab();
   if (id) { await chrome.tabs.update(id, { url: go }); return {}; }
   await chrome.storage.session.set({ tubeTab: (await chrome.tabs.create({ url: go, pinned: true, active: false })).id });
@@ -215,7 +226,11 @@ const music = {
   play: ({ track, queue }) => start(light(track), queue.slice(0, 300).map(light)),
   async toggle() {
     const n = await getNow(); if (!n.track) return {};
-    if (n.track.preview) { if (!tube?.port) return startTube(n.track); push({ op: tube.playing ? 'pause' : 'play' }); return {}; }
+    if (n.track.preview) { if (!tube?.port || tube.status === 'search') return startTube(n.track);
+      const { playing, at } = tube, asked = Date.now(); push({ op: playing ? 'pause' : 'play' });
+      if (!playing) setTimeout(async () => { if (tube?.heard < asked && (await getNow()).track?.id === n.track.id) startTube(n.track, null, at); }, 4000);
+      return {};
+    }
     const p = await player({ op: 'now' });
     if (p?.loaded && p.playing) { const r = await player({ op: 'pause' }); await setNow({ playing: false, at: r.at }); return {}; }
     if (p?.loaded) { await player({ op: 'resume' }); await setNow({ playing: true }); return {}; }
