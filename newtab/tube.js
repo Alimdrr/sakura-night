@@ -1,7 +1,7 @@
 // Lets the pink player drive YouTube in the pinned tab it opened: it goes to the chosen song there, then passes on play, pause, place and volume.
 // In every other YouTube tab it does nothing. YouTube's ads are left alone.
 (() => {
-  let port, want, cur = '', busy = false, said = '', clock, woke = false, asked = 0, since = Date.now();
+  let port, want, cur = '', busy = false, said = '', clock, woke = false, since = Date.now();
   const video = () => document.querySelector('#movie_player video') ?? document.querySelector('video');
   const idOf = u => { try { return new URL(u, location.href).searchParams.get('v') ?? ''; } catch { return ''; } };
   const secs = t => t.split(':').reduce((a, b) => a * 60 + +b, 0);
@@ -11,7 +11,7 @@
     if (location.pathname !== '/watch') return { status: 'search' };
     const v = video(), ad = !!document.querySelector('#movie_player.ad-showing'), playing = !!v && !v.paused && !v.ended, idle = !woke && !!v && (!v.readyState || !playing) && Date.now() - since > 2000; if (v?.currentTime > 0) woke = true;
     // `asleep`: the browser loads nothing in a tab that has not played yet. `press`: it wants a click from you first.
-    return { status: ad ? 'ad' : v && !playing && !v.currentTime && Date.now() - since > 8000 ? 'press' : 'ok', id: cur || idOf(location.href), asleep: idle && document.hidden && asked < 2, at: ad ? 0 : v?.currentTime ?? 0, length: ad || !Number.isFinite(v?.duration) ? 0 : v.duration, playing };
+    return { status: ad ? 'ad' : v && !playing && !v.currentTime && Date.now() - since > 8000 ? 'press' : 'ok', id: cur || idOf(location.href), asleep: idle && document.hidden, at: ad ? 0 : v?.currentTime ?? 0, length: ad || !Number.isFinite(v?.duration) ? 0 : v.duration, playing };
   };
   // In a page of search results: the video whose length is the song's, else the first one. Read from the page's own data.
   const pick = html => {
@@ -19,7 +19,7 @@
     const found = [...data.matchAll(/"videoRenderer":\{"videoId":"([\w-]{11})"/g)].slice(0, 8).map((m, i, all) => ({ id: m[1], time: secs(data.slice(m.index, all[i + 1]?.index ?? m.index + 12000).match(/"lengthText":.{0,200}?"simpleText":"([\d:]+)"/)?.[1] ?? '0') }));
     return ((want?.length && found.find(r => Math.abs(r.time - want.length) <= 8)) || found[0])?.id;
   };
-  const tell = () => { const s = state(), text = JSON.stringify(s); if (text === said && !s.playing) return; said = text; if (s.asleep) asked++; try { port.postMessage(s); } catch { /* the add-on was reloaded */ } };
+  const tell = () => { const s = state(), text = JSON.stringify(s); if (text === said && !s.playing && !s.asleep) return; said = text; try { port.postMessage(s); } catch { /* the add-on was reloaded */ } };
   const run = {
     want(m) { want = m.want; if (location.pathname === '/results') { const id = pick([...document.scripts].find(x => x.textContent.includes('var ytInitialData = '))?.textContent ?? ''); if (id) location.href = '/watch?v=' + id; } },
     async go(m) {

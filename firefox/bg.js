@@ -87,10 +87,14 @@ let tube = null;      // { port, status, at, length, playing, title, id, want, c
 const YT = 'https://www.youtube.com/';
 const goOf = t => t.video ? YT + 'watch?v=' + t.video : YT + 'results?search_query=' + encodeURIComponent((t.name + ' ' + t.artist).trim());
 // The browser loads no video in a tab that has not played yet: show it until it starts (about a second, first song only), then your page comes back.
-let waking = false;
-const wake = async ({ id, windowId }) => {
+// Three tries a song, and only while you are in the browser: in a window behind another one nothing loads, so that waits until you are back.
+let waking = false, tries = {};
+const wake = async ({ id, windowId }, song) => {
   if (waking) return; waking = true;
   try {
+    if (tries.song !== song) tries = { song, n: 0 };
+    if (tries.n > 2 || !(await chrome.windows.get(windowId)).focused) return;
+    tries.n++;
     const [here] = await chrome.tabs.query({ active: true, windowId }); if (!here || here.id === id) return;
     await chrome.tabs.update(id, { active: true });
     for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 150)); const [a] = await chrome.scripting.executeScript({ target: { tabId: id }, func: () => { const v = document.querySelector('#movie_player video'); return v?.readyState > 1 ? v.paused ? 1 : 2 : 0; } }).catch(() => []); if (a?.result === 2 || (a?.result === 1 && i > 12)) break; }
@@ -106,7 +110,7 @@ chrome.runtime.onConnect.addListener(async port => {
     if (tube?.port !== port) return; tube.heard = Date.now();
     const n = await getNow(); if (!n.track?.preview) { if (m.playing && n.playing) push({ op: 'pause' }); return; }
     if (m.ended) { await step(1, true); return; }
-    if (m.asleep) wake(port.sender.tab);
+    if (m.asleep) wake(port.sender.tab, n.since);
     const fresh = m.id && m.id !== tube.id; Object.assign(tube, m);
     if (fresh) push({ op: 'volume', volume: n.volume });
     if (tube.resume && m.status === 'ok' && m.playing && m.length) { push({ op: 'seek', at: tube.resume }); tube.resume = 0; }
