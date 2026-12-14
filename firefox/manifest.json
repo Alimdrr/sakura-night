@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ASCII Sakura Night",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "ASCII cherry-blossom new tab, pink Firefox colours, side bar, music player, ad blocker and soft typing clicks with pink letters.",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
@@ -98,6 +98,19 @@
     "http://*/*",
     "https://*/*"
   ],
+  "sidebar_action": {
+    "default_title": "Sakura apps",
+    "default_panel": "app.html",
+    "default_icon": "icon128.png",
+    "open_at_install": false
+  },
+  "commands": {
+    "_execute_sidebar_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      }
+    }
+  },
   "chrome_settings_overrides": {
     "homepage": "newtab.html"
   },

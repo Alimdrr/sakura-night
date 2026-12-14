@@ -1,0 +1,11 @@
+html, body { height: 100%; margin: 0; } body { display: flex; flex-direction: column; background: #14071c; color: #ffe1ee; font: 13px/1.4 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+header { display: flex; align-items: center; gap: 2px; padding: 6px 8px; background: linear-gradient(180deg, #2a1036, #1a0a24); border-bottom: 1px solid rgba(255, 130, 190, .45); flex: none; }
+nav { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+header button { all: unset; box-sizing: border-box; flex: none; min-width: 32px; height: 32px; padding: 0 9px; display: grid; place-items: center; border-radius: 8px; color: #e9b8d0; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+header > button { padding: 0; width: 32px; }
+button:hover, button:focus-visible { background: rgba(255, 110, 180, .18) !important; border-color: rgba(255, 150, 205, .6) !important; color: #fff !important; }
+nav button[aria-pressed=true] { background: #b0447a; color: #fff; }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+main { flex: 1; position: relative; min-height: 0; } iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; } iframe[hidden] { display: none; }
+footer { flex: none; padding: 7px 12px; background: #24102e; border-top: 1px solid rgba(255, 130, 190, .3); color: #d9a8c2; } footer[hidden] { display: none; }
+footer button { all: unset; cursor: pointer; color: #ff9fd2; text-decoration: underline; } #ok { float: right; padding: 0 4px; text-decoration: none; font-size: 16px; line-height: 18px; }

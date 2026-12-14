@@ -5,7 +5,7 @@ import json, pathlib, shutil, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC, OUT, THEME = ROOT / 'newtab', ROOT / 'firefox', ROOT / 'theme'
-COPY = ['ads.js', 'blocklist.json', 'brave.css', 'brave.js', 'icon128.png', 'newtab.css', 'newtab.html', 'player.js', 'sakura.js', 'select.css', 'typing.js', 'update.js']
+COPY = ['ads.js', 'app.css', 'app.html', 'app.js', 'blocklist.json', 'brave.css', 'brave.js', 'icon128.png', 'newtab.css', 'newtab.html', 'player.js', 'sakura.js', 'select.css', 'typing.js', 'update.js']
 
 
 def patch(name, *changes):
@@ -39,9 +39,12 @@ m = json.loads((SRC / 'manifest.json').read_text(encoding='utf-8'))
 del m['minimum_chrome_version']
 m['name'] = 'ASCII Sakura Night'
 m['description'] = 'ASCII cherry-blossom new tab, pink Firefox colours, side bar, music player, ad blocker and soft typing clicks with pink letters.'
-m['permissions'] = [p for p in m['permissions'] if p not in ('favicon', 'offscreen')] + ['theme', 'clipboardWrite', 'webRequest']
+m['permissions'] = [p for p in m['permissions'] if p not in ('favicon', 'offscreen', 'sidePanel')] + ['theme', 'clipboardWrite', 'webRequest']
 m['background'] = {'scripts': ['player.js', 'bg.js']}
 m['action']['default_area'] = 'navbar'
+del m['side_panel']
+m['sidebar_action'] = {'default_title': 'Sakura apps', 'default_panel': 'app.html', 'default_icon': 'icon128.png', 'open_at_install': False}
+m['commands'] = {**m.get('commands', {}), '_execute_sidebar_action': {'suggested_key': {'default': 'Alt+Shift+A'}}}
 m['chrome_settings_overrides'] = {'homepage': 'newtab.html'}         # Firefox opens its home page, not a new tab, in a new window
 m['browser_specific_settings'] = {'gecko': {'id': 'sakura-night@alimdrr.github.io', 'strict_min_version': '140.0', 'data_collection_permissions': {'required': ['none']},
     'update_url': 'https://raw.githubusercontent.com/Alimdrr/sakura-night/main/firefox-updates.json'}}      # where an installed, signed copy looks for new versions
@@ -144,6 +147,6 @@ patch('rail.js',
       ("'pinned', 'rail', 'sound']", "'pinned', 'rail', 'sound', 'colors']"))
 
 # ---- menu of the add-on
-patch('popup.js', ("const KEYS = { adblock: true, rail: true, sound: true };", "const KEYS = { adblock: true, rail: true, sound: true, colors: true };"))
-patch('popup.html', ('<input type="checkbox" id="sound"></label>', '<input type="checkbox" id="sound"></label><label>Pink Firefox <input type="checkbox" id="colors"></label>'))
+patch('popup.js', ('for (const', "document.getElementById('apps').addEventListener('click', () => { chrome.sidebarAction.open(); close(); });\nfor (const"), ("const KEYS = { adblock: true, rail: true, sound: true };", "const KEYS = { adblock: true, rail: true, sound: true, colors: true };"))
+patch('popup.html', ('<input type="checkbox" id="sound"></label>', '<input type="checkbox" id="sound"></label><label>Pink Firefox <input type="checkbox" id="colors"></label><button id="apps" style="width:100%;margin-top:8px;padding:8px;border:0;border-radius:8px;background:#b0447a;color:#fff;font:inherit;cursor:pointer">Open the app panel</button>'))
 print('firefox/', m['version'], 'built')

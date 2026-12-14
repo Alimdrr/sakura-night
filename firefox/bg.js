@@ -40,6 +40,29 @@ async function little(key, url, width, tab) {
   await chrome.storage.session.set({ small: { ...small, [key]: made.id } });
 }
 
+// ---- apps in the side panel. These sites refuse to be shown inside another page; that is lifted for this panel and these sites only:
+// tab -1 = not in any tab, so normal tabs keep the sites' full protection. Every other site you add, and Gmail (Google blocks its sign-in in a panel), opens in a small window.
+const PANEL = ['web.whatsapp.com', 'discord.com', 'open.spotify.com', 'youtube.com', 'twitch.tv', 'chatgpt.com', 'claude.ai'];
+const FRAMES = 11;
+const openFrames = async () => {
+  const { apps } = await chrome.storage.local.get(DEFAULTS), sites = PANEL.filter(h => apps.some(a => host(a.url) === h));
+  const off = ['x-frame-options', 'content-security-policy'].map(header => ({ header, operation: 'remove' }));
+  const here = { initiatorDomains: [location.hostname, ...sites], resourceTypes: ['sub_frame'], tabIds: [-1] };
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [FRAMES, FRAMES + 1], addRules: sites.length ? [
+    { id: FRAMES, priority: 1, action: { type: 'modifyHeaders', responseHeaders: off }, condition: { requestDomains: sites, ...here } },
+    // WhatsApp's server looks at this header instead and answers "something went wrong" to a frame.
+    { id: FRAMES + 1, priority: 1, action: { type: 'modifyHeaders', requestHeaders: [{ header: 'sec-fetch-dest', operation: 'set', value: 'document' }], responseHeaders: off }, condition: { requestDomains: ['web.whatsapp.com'], ...here } },
+  ] : [] });
+};
+// Must start at once: the browser only opens the panel right after a click.
+const beside = async (url, tab, opening) => {
+  // Firefox: only our own pages may open the side bar (they say so with `opening`); elsewhere it must be open already.
+  if (!chrome.sidePanel && !opening && !(await chrome.sidebarAction.isOpen({ windowId: tab.windowId }))) throw new Error('closed');
+  const opened = chrome.sidePanel?.open({ windowId: tab.windowId });
+  await chrome.storage.session.set({ app: { url, at: Date.now() } });
+  await opened;
+};
+
 // ---- music: songs are kept on this PC (IndexedDB); the player itself is player.js
 const songs = (mode, fn) => new Promise((ok, no) => {
   const o = indexedDB.open('sakura-music', 1);
@@ -72,6 +95,9 @@ const step = async (by, ended) => {
   return start(n.queue[(i + last) % last]);
 };
 const keep = async (track, blob) => { await songs('readwrite', s => s.put({ ...track, saved: true, size: blob.size, added: Date.now(), blob })); return { ok: true }; };
+// Playlists: [{ id, name, songs: [track] }]. One change at a time.
+let editing = Promise.resolve();
+const editLists = fn => (editing = editing.catch(() => {}).then(async () => { const { lists = [] } = await chrome.storage.local.get('lists'); const r = fn(lists); await chrome.storage.local.set({ lists }); return r ?? { ok: true }; }));
 const MAX = 80e6, safe = t => t.replace(/[\\/:*?"<>|~\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 90) || 'song';
 const fetchSong = async url => {
   const r = await fetch(url, { credentials: 'omit' }), type = r.headers.get('content-type') ?? '';
@@ -79,6 +105,26 @@ const fetchSong = async url => {
   if (!/^audio\/|^video\/ogg|^application\/(ogg|octet-stream)/.test(type) || (/octet/.test(type) && !/\.(mp3|m4a|ogg|opus|wav|flac|aac)($|\?)/i.test(url))) return { no: 'This link is not a sound file (mp3, m4a, ogg, wav, flac).' };
   if (+r.headers.get('content-length') > MAX) return { no: 'This file is too big (80 MB at most).' };
   const blob = await r.blob(); return blob.size > MAX ? { no: 'This file is too big (80 MB at most).' } : { blob: /^audio/.test(blob.type) ? blob : new Blob([blob], { type: 'audio/mpeg' }) };
+};
+// The songs behind a link: the file itself, or the sound files a page offers openly (20 at most).
+const SOUND = /\.(mp3|m4a|ogg|oga|opus|wav|flac|aac)($|[?#])/i;
+const nameOf = url => { try { return safe(decodeURIComponent(new URL(url).pathname.split('/').pop()).replace(/\.\w+$/, '').replace(/_/g, ' ')); } catch { return 'song'; } };
+const inLink = async (url, site) => {
+  const song = (file, name) => ({ id: file, url: file, name: name || nameOf(file), artist: site, page: url, licence: '' }), path = new URL(url).pathname;
+  if (SOUND.test(path)) return [song(url)];
+  const jam = site.endsWith('jamendo.com') && path.match(/\/track\/(\d+)(?:\/([\w-]+))?/);
+  if (jam) return [song(`https://prod-1.storage.jamendo.com/?trackid=${jam[1]}&format=mp32`, jam[2]?.replace(/-/g, ' '))];
+  const item = site === 'archive.org' && path.match(/^\/details\/([^/]+)/);
+  if (item) {
+    const { files = [] } = await (await fetch('https://archive.org/metadata/' + item[1], { credentials: 'omit' })).json(), mp3 = files.filter(f => /\.mp3$/i.test(f.name)), best = mp3.filter(f => f.source === 'original');
+    return (best.length ? best : mp3).slice(0, 20).map(f => song(`https://archive.org/download/${item[1]}/${f.name.split('/').map(encodeURIComponent).join('/')}`, f.title));
+  }
+  const r = await fetch(url, { credentials: 'omit' }), type = r.headers.get('content-type') ?? '';
+  if (!/html/.test(type)) { r.body?.cancel(); return r.ok ? [song(url)] : []; }
+  const html = (await r.text()).slice(0, 3e6), title = html.match(/<title[^>]*>([^<]{1,160})/i)?.[1].replace(/&#?\w+;/g, ' ').trim(), got = new Set();
+  const take = re => { for (const m of html.matchAll(re)) try { const u = new URL(m[1].replace(/&amp;/g, '&'), url); if (/^https?:$/.test(u.protocol) && SOUND.test(u.pathname)) got.add(u.href); } catch { /* not a link */ } };
+  take(/<meta[^>]+og:audio[^>]+content=["']([^"']+)/gi); take(/<(?:audio|source)[^>]+src=["']([^"']+)/gi); if (!got.size) take(/href=["']([^"']+)/gi);
+  return [...got].slice(0, 20).map(u => song(u, got.size === 1 ? title : ''));
 };
 const music = {
   async now() { const n = await getNow(), p = await player({ op: 'now' }); return { ...n, queue: undefined, ...(p?.loaded ? { at: p.at, length: p.length || n.track?.length, playing: p.playing } : { playing: false, length: n.track?.length }) }; },
@@ -110,17 +156,36 @@ const music = {
     await chrome.downloads.download({ url: t.url, filename: `Sakura Music/${safe(t.name + (t.artist ? ' - ' + t.artist : ''))}.${end}` }).catch(() => {});
     return { ok: true };
   },
-  async link({ url }) {
+  // With a playlist id, the songs also go into that playlist.
+  async link({ url, list }) {
     const site = host(url); if (!site) return { no: 'This is not a web link.' };
     if (/(^|\.)(youtube\.com|youtu\.be|spotify\.com|soundcloud\.com|deezer\.com|tiktok\.com)$/.test(site)) return { no: 'This site does not allow downloads. Open the song there, or search for a free one here.' };
-    return music.save({ track: { id: url, url, name: safe(decodeURIComponent(new URL(url).pathname.split('/').pop()).replace(/\.\w+$/, '')), artist: site, page: url, licence: '' } });
+    const found = await inLink(url, site).catch(() => []);
+    if (!found.length) return { no: 'No sound file found at this link.' };
+    let n = 0, no;
+    for (const t of found) {
+      const r = await music.save({ track: t }).catch(() => ({ no: 'The download did not work.' })); if (!r.ok) { no = r.no; continue; }
+      n++; if (list) await editLists(ls => { const l = ls.find(l => l.id === list); if (l && !l.songs.some(x => x.id === t.id)) l.songs.push(light(t)); });
+    }
+    return n ? { ok: true, n } : { no };
   },
   async add({ name, data }) {
     const blob = await fetch(data).then(r => r.blob());
     return /^data:(audio|video)\//.test(data) ? keep({ id: crypto.randomUUID(), name: safe(String(name).replace(/\.\w+$/, '')), artist: '', licence: '' }, blob) : { no: 'This is not a sound file.' };
   },
+  async lists() {
+    const { lists = [] } = await chrome.storage.local.get('lists'), have = new Set(await songs('readonly', s => s.getAllKeys()));
+    return { lists: lists.map(l => ({ ...l, songs: l.songs.map(t => ({ ...t, saved: have.has(t.id) })) })) };
+  },
+  listNew: ({ name, track }) => editLists(ls => { const id = crypto.randomUUID(); ls.push({ id, name: String(name).trim().slice(0, 60) || 'My playlist', songs: track ? [light(track)] : [] }); return { ok: true, id }; }),
+  listName: ({ id, name }) => editLists(ls => { const l = ls.find(l => l.id === id), text = String(name).trim().slice(0, 60); if (l && text) l.name = text; }),
+  listDelete: ({ id }) => editLists(ls => { const i = ls.findIndex(l => l.id === id); if (i >= 0) ls.splice(i, 1); }),
+  // In the playlist: taken out. Not in it: added at the end.
+  listFlip: ({ id, track }) => editLists(ls => { const l = ls.find(l => l.id === id); if (!l) return; const i = l.songs.findIndex(t => t.id === track.id); i < 0 ? l.songs.push(light(track)) : l.songs.splice(i, 1); return { ok: true, added: i < 0 }; }),
+  listMove: ({ id, song, to }) => editLists(ls => { const l = ls.find(l => l.id === id), i = l?.songs.findIndex(t => t.id === song) ?? -1; if (i >= 0 && Number.isInteger(to) && to >= 0 && to < l.songs.length) l.songs.splice(to, 0, l.songs.splice(i, 1)[0]); }),
   async remove({ id }) {
     const n = await getNow(); await songs('readwrite', s => s.delete(id));
+    await editLists(ls => { for (const l of ls) l.songs = l.songs.filter(t => t.id !== id || t.url); });      // songs from the web can still be played from there
     const queue = n.queue.filter(t => t.id !== id); if (n.track?.id === id) { await player({ op: 'pause' }); await setNow({ track: null, playing: false, queue }); } else await setNow({ queue });
     return {};
   },
@@ -134,9 +199,10 @@ chrome.runtime.onStartup.addListener(() => setNow({ playing: false }));
 
 const doing = {
   music: m => globalThis.sakuraMusic(m),
-  state: () => chrome.storage.local.get(DEFAULTS),
-  // Chat and music open in a small window next to the side bar; a second click brings it back. Ctrl+click: normal tab.
-  app: ({ url, full }, tab) => host(url) && (full ? chrome.tabs.create({ url }) : little(host(url), url, 460, tab)),
+  state: async () => ({ ...await chrome.storage.local.get(DEFAULTS), panel: PANEL }),
+  // Apps open in the panel on the side of the browser; without one, in a small window. Ctrl+click: normal tab.
+  app: ({ url, full, opening }, tab) => host(url) && (full ? chrome.tabs.create({ url }) : tab && PANEL.includes(host(url)) ? beside(url, tab, opening).catch(() => little(host(url), url, 460, tab)) : little(host(url), url, 460, tab)),
+  frames: () => openFrames(),
   page: async ({ page }) => { if (!Object.hasOwn(PAGES, page)) return; await navigator.clipboard.writeText(PAGES[page]); return { copied: PAGES[page] }; },
   open: ({ url }) => host(url) && chrome.tabs.create({ url }),
   // Short lists for the panel beside the bar. They are read when the panel is opened and kept nowhere.

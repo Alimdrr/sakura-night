@@ -13,10 +13,11 @@
     now,
     async play({ track, at = 0, volume = 1 }) {
       const mine = ++was; audio.pause();
-      const kept = track.saved ? await song(track.id) : null;
+      const kept = await song(track.id).catch(() => null);      // on this PC if it was downloaded, else from its site
       if (mine !== was) return now();                 // another song was chosen meanwhile
       if (blobUrl) URL.revokeObjectURL(blobUrl);
       blobUrl = kept ? URL.createObjectURL(kept.blob) : '';
+      if (!blobUrl && !track.url) return { error: true };
       audio.src = blobUrl || track.url; audio.volume = volume;
       if (at > 1) audio.currentTime = at;
       if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: track.name, artist: track.artist || 'Sakura Night' });

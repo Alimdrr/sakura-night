@@ -20,7 +20,7 @@
     downloads: 'M12 4v11M7 11l5 5 5-5M5 20h14', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', add: 'M12 5v14M5 12h14',
     key: 'M8 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h9v3M17 12v3', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', look: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3 0-5-4-9-9-9zM8 10v.1M12 7v.1M16 10v.1',
     music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', next: 'M5 5l10 7-10 7zM19 5v14', prev: 'M19 5L9 12l10 7zM5 5v14',
-    loop: 'M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3', wait: 'M12 4v3M12 17v3M4 12h3M17 12h3M6.500 6.500l2 2M15.500 15.500l2 2M6.500 17.500l2-2M15.500 8.500l2-2', done: 'M5 13l4 4L19 7',
+    loop: 'M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3', wait: 'M12 4v3M12 17v3M4 12h3M17 12h3M6.500 6.500l2 2M15.500 15.500l2 2M6.500 17.500l2-2M15.500 8.500l2-2', done: 'M5 13l4 4L19 7', list: 'M4 7h11M4 12h11M4 17h7M19 8v9M19 8l-2 1.500M19 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z', back: 'M14 5l-7 7 7 7', up: 'M12 19V6M6 12l6-6 6 6', shuffle: 'M3 7h4l9 10h5M3 17h4l3-3.500M13 10l3-3h5M18 4l3 3-3 3M18 14l3 3-3 3', less: 'M6 12h12',
     pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7' };
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
@@ -67,6 +67,11 @@
   .tabs{display:flex;gap:6px;margin:0 12px 8px;flex:none} .tabs button{width:auto;flex:1;height:30px;background:rgba(255,130,190,.1);color:#e9b8d0} .tabs button[aria-pressed=true]{background:#b0447a;color:#fff}
   .song{display:flex;align-items:center;gap:2px} .song>button:first-child{flex:1;min-width:0} .song>button+button{width:34px;min-height:34px;justify-content:center;padding:0;flex:none} .song.on .name{color:#ff9fd2;font-weight:600}
   .song .name span{display:block;font-size:11px;color:#c08fa8;font-weight:400;overflow:hidden;text-overflow:ellipsis} .wait svg{animation:turn 1s linear infinite} @keyframes turn{to{transform:rotate(1turn)}}
+  .menu{margin:2px 4px 8px 30px;padding:4px;border-radius:10px;background:#2a1136;border:1px solid rgba(255,130,190,.4)} .menu button{min-height:30px;padding:4px 8px} .menu form,.head{display:flex;gap:6px;align-items:center}
+  .menu input{margin:2px 0;flex:1;min-width:0} .menu form button{width:auto;background:#b0447a;color:#fff;justify-content:center;padding:4px 12px}
+  .head{margin:0 12px 8px;flex:none} .head input{margin:0;flex:1;min-width:0;font-weight:600} .head button{width:34px;height:34px}
+  .head .go{width:auto;padding:0 12px;display:flex;gap:6px;background:#b0447a;color:#fff} .head .go svg{width:16px;height:16px}
+  .song .sure{width:auto;padding:0 8px;background:#b0447a;color:#fff}
   .note{margin:0;padding:8px 14px;background:rgba(255,110,180,.16);color:#ffe1ee;flex:none}
   .all{border-top:1px solid rgba(255,130,190,.25);border-radius:0;justify-content:center;color:#ff9fd2;flex:none}
   @media (max-height:640px){button{height:28px} nav{gap:1px} .apps,.low{gap:1px}}
@@ -98,7 +103,7 @@
       const big = key('play', 'Play or pause', async () => { const r = await ask('toggle'); note(r?.no); look(); }, 'big'), loop = key('loop', 'Repeat', async () => { await ask('loop'); look(); }, 'loop');
       const card = el('div', 'now'), line1 = el('div'), keys = el('div', 'keys'); line1.append(t0, place, t1);
       keys.append(loop, key('prev', 'Previous', async () => { await ask('prev'); look(); }), big, key('next', 'Next', async () => { await ask('next'); look(); }), loud); card.append(title, artist, line1, keys);
-      let drag = false, tab = 'mine', kind = 'music', list = [], on = '', turn = 0, timer, shown = '';
+      let drag = false, tab = 'mine', kind = 'music', inside = null, list = [], on = '', turn = 0, timer, shown = '';
       const look = async () => {
         const n = await ask('now'); if (panel?.box !== pane || !n || n.error || !('loop' in n)) return;
         title.textContent = n.track?.name ?? 'Nothing playing'; artist.textContent = n.track ? [n.track.artist, n.track.licence].filter(Boolean).join(' \u00b7 ') : 'Choose a song below';
@@ -115,25 +120,77 @@
         const under = [t.artist, t.licence].filter(Boolean).join(' \u00b7 '); if (under) name.append(el('span', '', under));
         b.append(icon('play'), name); if (t.length) b.append(el('small', '', mmss(t.length)));
         b.addEventListener('click', async e => { if (!e.isTrusted) return; note(); const a = await ask('play', { track: t, queue: list }); note(a?.no ?? (a?.error ? 'This one could not be played.' : '')); look(); });
+        if (inside) {
+          r.append(b, key('up', 'Move up', async () => { const i = list.indexOf(t); if (i > 0) { await ask('listMove', { id: inside, song: t.id, to: i - 1 }); fill(true); } }), key('less', 'Take out of this playlist', async () => { await ask('listFlip', { id: inside, track: t }); fill(true); }));
+          return r;
+        }
+        const plus = key('list', 'Add to a playlist', async () => {
+          const was = r.nextElementSibling?.className === 'menu'; rows.querySelector('.menu')?.remove(); if (was) return;
+          const menu = el('div', 'menu'), { lists = [] } = await ask('lists'); rows.querySelector('.menu')?.remove();
+          for (const l of lists) { const c = line(l.songs.some(s => s.id === t.id) ? 'done' : 'add', l.name, String(l.songs.length), async () => { const a = await ask('listFlip', { id: l.id, track: t }); menu.remove(); note(a?.ok ? (a.added ? 'Added to ' : 'Taken out of ') + l.name + '.' : 'That did not work.'); }); menu.append(c); }
+          const form = el('form'), name = el('input'), make = el('button', '', 'Create'); name.placeholder = 'New playlist'; name.setAttribute('aria-label', 'Name of the new playlist'); name.maxLength = 60; make.type = 'submit'; form.append(name, make);
+          form.addEventListener('submit', async e => { e.preventDefault(); if (!e.isTrusted) return; const n = name.value.trim() || 'My playlist'; await ask('listNew', { name: n, track: t }); menu.remove(); note('Added to ' + n + '.'); });
+          menu.append(form); r.after(menu); menu.scrollIntoView({ block: 'nearest' }); if (!lists.length) name.focus();
+        });
         const get = tab === 'mine' ? key('trash', 'Remove from the player', async () => { await ask('remove', { id: t.id }); fill(); look(); }) : key(t.saved ? 'done' : 'downloads', t.saved ? 'Already in My music' : 'Download', async k => {
           if (t.saved || k.className) return; k.className = 'wait'; k.replaceChildren(icon('wait')); const a = await ask('save', { track: t }); k.className = ''; t.saved = !!a?.ok; k.replaceChildren(icon(t.saved ? 'done' : 'downloads')); note(a?.ok ? 'Downloaded: in My music and in Downloads/Sakura Music.' : a?.no ?? 'The download did not work.'); });
-        r.append(b, get); return r;
+        r.append(b, plus, get); return r;
       };
-      const hint = { mine: 'Search my music', find: 'Song, style, or a link to an mp3' }, input = el('input'); input.spellcheck = false;
-      const fill = async () => {
-        const mine = ++turn, text = input.value.trim(); let r;
+      const listRow = l => {
+        const r = el('div', 'song'), b = line('list', l.name, l.songs.length + (l.songs.length === 1 ? ' song' : ' songs'), () => { inside = l.id; fill(); });
+        const del = key('trash', 'Delete this playlist', async k => { if (!k.classList.contains('sure')) { k.className = 'sure'; k.textContent = 'Delete?'; return; } await ask('listDelete', { id: l.id }); fill(); });
+        r.append(b, key('play', 'Play ' + l.name, () => playAll(l.songs)), del); return r;
+      };
+      const playAll = async (songs, mix) => {
+        if (!songs.length) return note('This playlist is empty. Add songs with the playlist button next to them.');
+        const q = [...songs]; if (mix) for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+        const a = await ask('play', { track: q[0], queue: q }); note(a?.no ?? (a?.error ? 'This one could not be played.' : '')); look();
+      };
+      const head = el('div', 'head');
+      // Playlists tab: all of them, or the songs of one.
+      const fillLists = async stay => {
+        const mine = ++turn, { lists } = await ask('lists'); if (mine !== turn) return;
+        const l = lists?.find(l => l.id === inside), top = rows.scrollTop; if (!l) inside = null;
+        const name = el('input'); name.maxLength = 60; list = l ? l.songs : []; input.style.display = l ? '' : 'none';
+        if (l) {
+          name.value = l.name; name.setAttribute('aria-label', 'Name of the playlist'); name.addEventListener('change', () => ask('listName', { id: l.id, name: name.value }));
+          const all = el('button', 'go', 'Play'); all.type = 'button'; all.prepend(icon('play')); all.addEventListener('click', e => { if (e.isTrusted) playAll(list); });
+          head.replaceChildren(key('back', 'All playlists', () => { inside = null; note(); fill(); }), name, key('shuffle', 'Shuffle', () => playAll(list, true)), all);
+          rows.replaceChildren(...(list.length ? list.map(row) : [el('p', '', 'This playlist is empty. Paste links above, or use the playlist button next to a song in My music or Find.')]));
+        } else {
+          const make = el('button', 'go', 'Create'), add = async () => { const n = name.value.trim(); if (!n) return name.focus(); const a = await ask('listNew', { name: n }); inside = a?.id ?? null; fill(); };
+          make.type = 'button'; name.placeholder = 'New playlist'; name.setAttribute('aria-label', 'Name of the new playlist'); name.addEventListener('keydown', e => { if (e.key === 'Enter' && e.isTrusted) add(); }); make.addEventListener('click', e => { if (e.isTrusted) add(); });
+          head.replaceChildren(name, make); rows.replaceChildren(...(lists?.length ? lists.map(listRow) : [el('p', '', lists ? 'No playlists yet. Type a name above.' : 'Refresh this page, then try again.')]));
+          if (!lists?.length && !stay) name.focus();
+        }
+        rows.scrollTop = stay ? top : 0;
+      };
+      const hint = { lists: 'Paste links to add songs here', mine: 'Search, or paste links to download', find: 'Song, style, or paste links' }, input = el('input'); input.spellcheck = false;
+      const fill = async stay => {
+        const text = input.value.trim(), links = [...new Set(text.match(/https?:\/\/\S+/gi) ?? [])].slice(0, 20);
+        if (links.length) {
+          list = []; rows.replaceChildren(line('downloads', links.length === 1 ? 'Download this link' : 'Download these ' + links.length + ' links', '', async () => {
+            const into = tab === 'lists' ? inside : null; let n = 0, bad = '';
+            for (const [i, url] of links.entries()) { rows.replaceChildren(el('p', '', 'Downloading\u2026' + (links.length > 1 ? ' ' + (i + 1) + ' of ' + links.length : ''))); const a = await ask('link', { url, list: into }); a?.ok ? n += a.n : bad = a?.no ?? 'The download did not work.'; }
+            if (panel?.box !== pane) return;
+            if (into && tab === 'lists') { input.value = ''; fill(); } else if (n) pick('mine'); else rows.replaceChildren();
+            note((n ? n + (n === 1 ? ' song' : ' songs') + (into ? ' added to this playlist. ' : ' downloaded: in My music and in Downloads/Sakura Music. ') : '') + bad);
+          })); return;
+        }
+        if (tab === 'lists') return fillLists(stay);
+        const mine = ++turn; let r;
         if (tab === 'mine') { r = await ask('list'); if (text && r?.rows) r.rows = r.rows.filter(t => (t.name + ' ' + t.artist).toLowerCase().includes(text.toLowerCase())); }
-        else if (/^https?:\/\//i.test(text)) { list = []; rows.replaceChildren(line('downloads', 'Download this link', '', async () => { rows.replaceChildren(el('p', '', 'Downloading\u2026')); const a = await ask('link', { url: text }); note(a?.ok ? 'Downloaded: in My music and in Downloads/Sakura Music.' : a?.no ?? 'The download did not work.'); if (a?.ok) { input.value = ''; pick('mine'); } else rows.replaceChildren(); })); return; }
         else if (text) { rows.replaceChildren(el('p', '', 'Searching\u2026')); r = await ask('find', { text, kind }); }
         else r = { rows: [] };
         if (mine !== turn) return; list = r?.rows ?? [];
-        const empty = r?.no ?? (!r?.rows ? 'Refresh this page, then try again.' : text ? 'Nothing found.' : tab === 'mine' ? 'No music yet. Download some in Find music, or add files from your PC.' : 'Type a style or a title: lofi, piano, rain\u2026 Everything here is free to download.');
+        const empty = r?.no ?? (!r?.rows ? 'Refresh this page, then try again.' : text ? 'Nothing found.' : tab === 'mine' ? 'No music yet. Download some in Find, or add files from your PC.' : 'Type a style or a title: lofi, piano, rain\u2026 Everything here is free to download.');
         rows.replaceChildren(...(list.length ? list.map(row) : [el('p', '', empty)])); rows.scrollTop = 0;
       };
       const tabs = el('div', 'tabs'), kinds = el('div', 'tabs'), toggles = (box, names, get, set) => { box.replaceChildren(...names.map(([id, text]) => { const b = el('button', '', text); b.type = 'button'; b.setAttribute('aria-pressed', get() === id); b.addEventListener('click', e => { if (e.isTrusted) set(id); }); return b; })); };
-      const pick = id => { tab = id; note(); input.value = ''; input.placeholder = hint[tab]; input.setAttribute('aria-label', input.placeholder); kinds.style.display = tab === 'find' ? '' : 'none'; toggles(tabs, [['mine', 'My music'], ['find', 'Find music']], () => tab, pick); fill(); input.focus(); };
+      const pick = id => { tab = id; note(); input.value = ''; input.placeholder = hint[tab]; input.setAttribute('aria-label', input.placeholder); inside = null; kinds.style.display = tab === 'find' ? '' : 'none'; head.style.display = tab === 'lists' ? '' : 'none'; input.style.display = tab === 'lists' ? 'none' : ''; toggles(tabs, [['mine', 'My music'], ['lists', 'Playlists'], ['find', 'Find']], () => tab, pick); fill(); if (tab !== 'lists') input.focus(); };
       const pickKind = id => { kind = id; toggles(kinds, [['music', 'Songs'], ['sound', 'Sounds']], () => kind, pickKind); fill(); }; kind = 'music'; toggles(kinds, [['music', 'Songs'], ['sound', 'Sounds']], () => kind, pickKind);
-      input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(fill, tab === 'mine' ? 120 : 700); });
+      input.addEventListener('paste', e => { const t = e.clipboardData?.getData('text') ?? ''; if (!/\n/.test(t.trim())) return; e.preventDefault(); input.value = t.trim().split(/\s+/).join(' '); fill(); });      // several links, one per line
+      input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(fill, tab === 'find' ? 700 : 120); });
       for (const k of ['keydown', 'keypress', 'keyup']) pane.addEventListener(k, e => { if (e.key !== 'Escape') e.stopPropagation(); });
       const files = el('input'); files.type = 'file'; files.accept = 'audio/*'; files.multiple = true; files.style.display = 'none';
       files.addEventListener('change', async () => {
@@ -145,7 +202,7 @@
         }
         files.value = ''; pick('mine'); note(bad || n + (n === 1 ? ' song added.' : ' songs added.'));
       });
-      pane.append(card, tabs, kinds, input, files); panel.find = input; panel.files = files; pick('mine'); look(); panel.clock = setInterval(look, 1000);
+      pane.append(card, tabs, kinds, head, input, files); panel.find = input; panel.files = files; pick('mine'); look(); panel.clock = setInterval(look, 1000);
     } else if (what === 'settings') {
       panel.fill = () => {
         const flip = (name, text, key) => { const b = line(name, text, '', () => save({ [key]: !state[key] })); b.setAttribute('aria-pressed', state[key]); b.append(el('em', '', state[key] ? 'on' : 'off')); return b; };
@@ -203,7 +260,11 @@
     const nav = el('nav', HOME || state.pinned || panel ? 'open' : ''); nav.setAttribute('aria-label', 'Sakura side bar');
     const apps = el('div', 'apps'), low = el('div', 'low');
     state.apps.forEach((a, i) => {
-      const b = button(a.name, a.name + '  (right-click: remove)', e => send({ do: 'app', url: a.url, full: e.ctrlKey }));
+      const b = button(a.name, a.name + '  (right-click: remove)', e => {
+        // Firefox opens its side bar only from a click on one of the add-on's own pages.
+        const opening = !e.ctrlKey && !!chrome.sidebarAction && !!state.panel?.some(h => new URL(a.url).hostname.replace(/^www\./, '') === h); if (opening) chrome.sidebarAction.open().catch(() => {});
+        send({ do: 'app', url: a.url, full: e.ctrlKey, opening });
+      });
       b.addEventListener('contextmenu', e => { e.preventDefault(); if (e.isTrusted) save({ apps: state.apps.filter((_, j) => j !== i) }); });
       apps.append(b);
     });
@@ -227,7 +288,7 @@
   const load = async () => {
     let s = await store.get(null).catch(() => ({}));
     if (!s.apps) s = await send({ do: 'state' });      // first run, before the choices are saved
-    if (s?.apps) { state = s; draw(); }
+    if (s?.apps) { if (chrome.sidebarAction) s.panel = (await send({ do: 'state' }))?.panel; state = s; draw(); }
   };
   send({ do: 'where' }).then(w => { if (w?.popup) live = false; else { load(); chrome.storage.onChanged.addListener(c => { if (['adblock', 'allow', 'apps', 'pinned', 'rail', 'sound'].some(k => c[k])) load();
     if (c.now && state) { state.now = c.now.newValue; root?.querySelector('button.music')?.classList.toggle('on', !!state.now?.playing); } }); } });

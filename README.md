@@ -26,7 +26,8 @@
 - Une journée complète en 6 minutes : lever du soleil, journée rose et dorée, crépuscule, nuit étoilée.
 - Un petit samouraï et son chat : il s'entraîne et mange le jour, dort la nuit, et vit chaque jour une aventure différente (suivre un papillon, pêcher, jouer avec un cerf-volant, jouer de la flûte, balayer les pétales).
 - Chaque nuit, un monstre sort du lac : le samouraï se réveille, passe derrière lui en un éclair et le découpe en pétales.
-- Un lecteur de musique dans la barre latérale : recherche et téléchargement de morceaux et de sons libres, ajout de ses propres fichiers, lecture qui continue d'une page à l'autre.
+- Un lecteur de musique dans la barre latérale : recherche et téléchargement de morceaux et de sons libres, ajout de ses propres fichiers ou de liens collés (mp3, Jamendo, archive.org…), playlists, lecture qui continue d'une page à l'autre.
+- WhatsApp, Discord, Spotify, YouTube, Twitch, ChatGPT et Claude s'ouvrent dans un panneau sur le côté du navigateur.
 - Densité, vent, pétales et vitesse réglables.
 - Compatible avec Lively Wallpaper et Wallpaper Engine.
 
@@ -59,7 +60,7 @@ Firefox 140 ou plus récent, sur ordinateur. Une seule extension contient tout :
 2. Faire glisser le fichier téléchargé dans la fenêtre de Firefox, puis cliquer sur **Ajouter**.
 3. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
 
-L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt. Le lecteur de musique arrive avec la version 1.8.0, en attente de signature.
+L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt. Le lecteur de musique et le panneau des applications arrivent avec la version 1.9.0, en attente de signature.
 
 **Enlever :** ouvrir `about:addons`, puis **Supprimer** dans le menu de l'extension.
 
@@ -90,6 +91,8 @@ L'extension est signée par Mozilla : elle reste installée après la fermeture 
 - `claude-theme/sakura-night/hooks/make-colors.js` est un fichier fourni par l'outil de création de thèmes de Claude Code.
 
 - La recherche de musique utilise [Openverse](https://openverse.org). Chaque morceau garde la licence de son auteur, affichée sous le titre.
+
+- Panneau des applications : ces sites refusent normalement d'être affichés dans une autre page (protection contre les faux clics). L'extension lève ce blocage pour ces sept sites, dans son panneau seulement ; les onglets normaux gardent toute leur protection.
 
 ## Réalisé avec l'aide de l'IA
 
