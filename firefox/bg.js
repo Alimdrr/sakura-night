@@ -45,7 +45,7 @@ async function little(key, url, width, tab) {
 const PANEL = ['web.whatsapp.com', 'discord.com', 'open.spotify.com', 'youtube.com', 'twitch.tv', 'chatgpt.com', 'claude.ai'];
 const FRAMES = 11;
 const openFrames = async () => {
-  const { apps } = await chrome.storage.local.get(DEFAULTS), sites = PANEL.filter(h => apps.some(a => host(a.url) === h));
+  const sites = PANEL;
   const off = ['x-frame-options', 'content-security-policy'].map(header => ({ header, operation: 'remove' }));
   const here = { initiatorDomains: [location.hostname, ...sites], resourceTypes: ['sub_frame'], tabIds: [-1] };
   await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [FRAMES, FRAMES + 1], addRules: sites.length ? [
@@ -55,11 +55,11 @@ const openFrames = async () => {
   ] : [] });
 };
 // Must start at once: the browser only opens the panel right after a click.
-const beside = async (url, tab, opening) => {
+const beside = async (url, tab, opening, go) => {
   // Firefox: only our own pages may open the side bar (they say so with `opening`); elsewhere it must be open already.
   if (!chrome.sidePanel && !opening && !(await chrome.sidebarAction.isOpen({ windowId: tab.windowId }))) throw new Error('closed');
   const opened = chrome.sidePanel?.open({ windowId: tab.windowId });
-  await chrome.storage.session.set({ app: { url, at: Date.now() } });
+  await chrome.storage.session.set({ app: { url, go, at: Date.now() } });
   await opened;
 };
 
@@ -81,7 +81,7 @@ const player = async m => {
 const NOW = { track: null, queue: [], playing: false, at: 0, volume: .8, loop: 'all' };
 const getNow = async () => ({ ...NOW, ...(await chrome.storage.local.get('now')).now });
 const setNow = async more => { const now = { ...await getNow(), ...more }; await chrome.storage.local.set({ now }); return now; };
-const light = ({ id, name, artist, url, page, licence, length, saved }) => ({ id: String(id), name: String(name).slice(0, 160), artist: String(artist ?? '').slice(0, 100), url, page, licence, length, saved: !!saved });
+const light = ({ id, name, artist, url, page, licence, length, saved, art, preview }) => ({ ...(/^data:image\//.test(art) && art.length < 16000 && { art }), ...(preview && { preview: true }), id: String(id), name: String(name).slice(0, 160), artist: String(artist ?? '').slice(0, 100), url, page, licence, length, saved: !!saved });
 const start = async (track, queue, at = 0) => {
   const n = await setNow({ track, at, playing: true, ...(queue && { queue }) }), r = await player({ op: 'play', track, at, volume: n.volume });
   if (r?.error || !r?.playing) { await setNow({ playing: false }); return { no: 'This one could not be played.' }; }
@@ -126,11 +126,26 @@ const inLink = async (url, site) => {
   take(/<meta[^>]+og:audio[^>]+content=["']([^"']+)/gi); take(/<(?:audio|source)[^>]+src=["']([^"']+)/gi); if (!got.size) take(/href=["']([^"']+)/gi);
   return [...got].slice(0, 20).map(u => song(u, got.size === 1 ? title : ''));
 };
+// Every song, by title, artist or words of the lyrics: Apple's public music search. It gives the cover and a 30-second preview; the full song is opened on YouTube.
+const cover = async url => {
+  try {
+    const b = await (await fetch(url, { credentials: 'omit' })).blob(); if (b.size > 11000 || !/^image\/(jpeg|png|webp)$/.test(b.type)) return '';
+    return `data:${b.type};base64,` + btoa(String.fromCharCode(...new Uint8Array(await b.arrayBuffer())));      // as text: some sites block pictures from elsewhere
+  } catch { return ''; }
+};
+const findSong = async text => {
+  const land = chrome.i18n.getUILanguage().split('-')[1] ?? '';
+  const r = await fetch('https://itunes.apple.com/search?' + new URLSearchParams({ term: text, media: 'music', entity: 'song', limit: 25, ...(/^[A-Z]{2}$/.test(land) && { country: land }) }), { credentials: 'omit' });
+  if (!r.ok) return { no: [403, 429].includes(r.status) ? 'Too many searches. Wait a minute, then try again.' : 'The music search is not answering.' };
+  const seen = new Set(), list = (await r.json()).results.filter(a => { const k = (a.trackName + '|' + a.artistName).toLowerCase(); return /^https:/.test(a.previewUrl ?? '') && !seen.has(k) && seen.add(k); });
+  return { rows: await Promise.all(list.map(async a => light({ id: 'apple-' + a.trackId, name: a.trackName, artist: a.artistName, url: a.previewUrl, page: a.trackViewUrl, licence: '', length: a.trackTimeMillis / 1000, preview: true, art: await cover(a.artworkUrl60 ?? '') }))) };
+};
 const music = {
   async now() { const n = await getNow(), p = await player({ op: 'now' }); return { ...n, queue: undefined, ...(p?.loaded ? { at: p.at, length: p.length || n.track?.length, playing: p.playing } : { playing: false, length: n.track?.length }) }; },
   async list() { return { rows: (await songs('readonly', s => s.getAll())).sort((a, b) => b.added - a.added).map(s => ({ ...light(s), size: s.size })) }; },
   // Free-to-use music and sounds from Openverse. Only the words typed here are sent.
   async find({ text, kind }) {
+    if (kind === 'song') return findSong(String(text).slice(0, 150));
     const r = await fetch('https://api.openverse.org/v1/audio/?' + new URLSearchParams({ q: String(text).slice(0, 100), page_size: 20, ...(kind === 'sound' ? { source: 'freesound' } : { category: 'music' }) }), { credentials: 'omit' });
     if (!r.ok) return { no: r.status === 429 ? 'Too many searches. Wait a minute, then try again.' : 'The music search is not answering.' };
     const have = new Set((await songs('readonly', s => s.getAllKeys())));
@@ -143,6 +158,7 @@ const music = {
     if (p?.loaded) { await player({ op: 'resume' }); await setNow({ playing: true }); return {}; }
     return start(n.track, null, n.at);
   },
+  async hush() { const p = await player({ op: 'now' }); if (p?.playing) { const r = await player({ op: 'pause' }); await setNow({ playing: false, at: r.at }); } return {}; },
   next: () => step(1), prev: () => step(-1), ended: () => step(1, true),
   async tick() { const p = await player({ op: 'now' }); if (p?.playing) await setNow({ at: p.at }); return {}; },
   async seek({ at }) { if (!Number.isFinite(at)) return {}; await player({ op: 'seek', at }); await setNow({ at }); return {}; },
@@ -150,6 +166,7 @@ const music = {
   loop: async () => ({ loop: (await setNow({ loop: { all: 'one', one: 'off', off: 'all' }[(await getNow()).loop] })).loop }),
   // Download: kept in the player and as a file in Downloads/Sakura Music.
   async save({ track }) {
+    if (track.preview) return { no: 'Only a 30-second preview of this song is free.' };
     const t = light(track), got = await fetchSong(t.url); if (got.no) return got;
     await keep(t, got.blob);
     const end = { 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/flac': 'flac', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a' }[got.blob.type.split(';')[0]] ?? 'mp3';
@@ -201,7 +218,8 @@ const doing = {
   music: m => globalThis.sakuraMusic(m),
   state: async () => ({ ...await chrome.storage.local.get(DEFAULTS), panel: PANEL }),
   // Apps open in the panel on the side of the browser; without one, in a small window. Ctrl+click: normal tab.
-  app: ({ url, full, opening }, tab) => host(url) && (full ? chrome.tabs.create({ url }) : tab && PANEL.includes(host(url)) ? beside(url, tab, opening).catch(() => little(host(url), url, 460, tab)) : little(host(url), url, 460, tab)),
+  // `go`: a page of that app, such as a YouTube search.
+  app: ({ url, full, opening, go }, tab) => host(url) && (full ? chrome.tabs.create({ url }) : tab && PANEL.includes(host(url)) ? beside(url, tab, opening, host(go) === host(url) ? go : undefined).catch(() => little(host(go) === host(url) ? go : host(url), host(go) === host(url) ? go : url, 460, tab)) : little(host(url), url, 460, tab)),
   frames: () => openFrames(),
   page: async ({ page }) => { if (!Object.hasOwn(PAGES, page)) return; await navigator.clipboard.writeText(PAGES[page]); return { copied: PAGES[page] }; },
   open: ({ url }) => host(url) && chrome.tabs.create({ url }),

@@ -12,14 +12,17 @@
     $('apps').replaceChildren(...apps.map(a => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.name; b.setAttribute('aria-pressed', a.url === now); b.addEventListener('click', () => show(a.url)); return b; }));
     $('apps').querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   };
-  const show = async url => {
+  const show = async (url, go) => {
+    if (go && host(go) !== host(url)) go = '';
+    if (go && !apps.some(a => a.url === url)) { const same = apps.find(a => host(a.url) === host(url)); if (same) url = same.url; else apps.push({ name: 'YouTube', url }); }
     if (!apps.some(a => a.url === url) || !host(url)) return;
     now = url; draw();
     if (!frames.has(url)) {
       await chrome.runtime.sendMessage({ do: 'frames' });      // the rule for this panel must be in place before the page loads
-      const f = document.createElement('iframe'); f.setAttribute('sandbox', SAFE); f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-read; clipboard-write'; f.title = apps.find(a => a.url === url).name; f.src = url;
+      const f = document.createElement('iframe'); f.setAttribute('sandbox', SAFE); f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-read; clipboard-write'; f.title = apps.find(a => a.url === url).name; f.src = go || url;
       frames.set(url, f); fit(); $('frames').append(f);
     }
+    else if (go) frames.get(url).src = go;
     for (const [u, f] of frames) f.hidden = u !== now;
   };
   const load = async () => { const got = await chrome.runtime.sendMessage({ do: 'state' }); apps = (got.apps ?? []).filter(a => got.panel.includes(host(a.url))); for (const [u, f] of frames) if (!apps.some(a => a.url === u)) { f.remove(); frames.delete(u); } draw(); };
@@ -29,6 +32,6 @@
   $('ok').addEventListener('click', () => { $('help').hidden = true; chrome.storage.local.set({ hint: false }); });
   await load();
   const want = async () => (await chrome.storage.session.get('app')).app;
-  show((await want())?.url ?? apps[0]?.url);
-  chrome.storage.onChanged.addListener(async (c, area) => { if (area === 'session' && c.app?.newValue) show(c.app.newValue.url); if (area === 'local' && c.apps) load(); });
+  const first = await want(); show(first?.url ?? apps[0]?.url, first?.go);
+  chrome.storage.onChanged.addListener(async (c, area) => { if (area === 'session' && c.app?.newValue) show(c.app.newValue.url, c.app.newValue.go); if (area === 'local' && c.apps) load(); });
 })();
