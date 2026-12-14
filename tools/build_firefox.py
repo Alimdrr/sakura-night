@@ -43,7 +43,8 @@ m['permissions'] = [p for p in m['permissions'] if p != 'favicon'] + ['theme', '
 m['background'] = {'scripts': ['bg.js']}
 m['action']['default_area'] = 'navbar'
 m['chrome_settings_overrides'] = {'homepage': 'newtab.html'}         # Firefox opens its home page, not a new tab, in a new window
-m['browser_specific_settings'] = {'gecko': {'id': 'sakura-night@alimdrr.github.io', 'strict_min_version': '140.0', 'data_collection_permissions': {'required': ['none']}}}
+m['browser_specific_settings'] = {'gecko': {'id': 'sakura-night@alimdrr.github.io', 'strict_min_version': '140.0', 'data_collection_permissions': {'required': ['none']},
+    'update_url': 'https://raw.githubusercontent.com/Alimdrr/sakura-night/main/firefox-updates.json'}}      # where an installed, signed copy looks for new versions
 (OUT / 'manifest.json').write_text(json.dumps(m, indent=2) + '\n', encoding='utf-8', newline='\n')
 
 # ---- background: addresses, badge, sleeping tabs, colours, icons
