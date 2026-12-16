@@ -714,7 +714,7 @@ layout(location=1) in vec4 aA; // x,y,glyph,scale
 layout(location=2) in vec4 aC; // rgb,a
 layout(location=3) in vec4 aN; // flex,phase,shim,kind
 layout(location=4) in vec2 aR; // rot, flipX
-uniform vec2 uRes; uniform float uCell; uniform float uSway; uniform float uLean; uniform float uGust;
+uniform vec2 uRes; uniform float uCell; uniform float uSway; uniform float uLean; uniform float uGust; uniform vec4 uMouse; uniform vec4 uMouseV;
 uniform vec4 uWs; uniform vec4 uWc; uniform vec2 uMs; uniform vec2 uMc; uniform vec2 uCloud;
 uniform vec4 uLight; uniform float uGlobal; uniform vec2 uAtlas; uniform vec2 uCam; uniform float uZoom; uniform float uPar; uniform float uBlurAdd; uniform float uRipple; uniform float uBreath; uniform vec2 uBasePt; uniform vec3 uMoonOff; uniform float uDay; uniform float uSun; uniform vec4 uWash;
 out vec2 vUV; out vec4 vCol; out float vBias;
@@ -731,10 +731,13 @@ void main(){
     float g = 0.3 + uGust;
     off.x = flex*uSway*(uLean + g*(0.55*s1 + 0.3*s2) + 0.16*s3*(0.4+g));
     off.y = flex*uSway*(0.22*g*s2 + 0.1*s3) + flex*flex*uSway*0.12*abs(uLean);
+    vec2 dm = p - uMouse.xy; float fm = uMouse.w * exp(-dot(dm, dm) / (uMouse.z * uMouse.z)) * min(1.0, 0.15 + 1.6 * flex); // the mouse brushing through
+    if (fm > 0.002) off += fm * (uMouseV.xy + uCell * 2.4 * vec2(sin(uMouseV.z * 29.0 + ph * 6.0 + p.y * 0.05), cos(uMouseV.z * 23.0 + ph * 4.3 + p.x * 0.05)));
+    bright *= 1.0 + 0.35 * fm;
     if (shim > 0.0) {
       float pt = shim*43.0;
       float tw = uWs.w*cos(pt) + uWc.w*sin(pt);
-      bright = 1.0 + 0.18*tw + 0.06*s3;
+      bright = (1.0 + 0.18*tw + 0.06*s3) * (1.0 + 0.5 * fm);
       float wv = max(0.0, sin(uBreath - length(p - uBasePt)/uRes.y*9.0));
       bright *= 1.0 + 0.24*wv*wv;
     }
@@ -1187,6 +1190,43 @@ void main(){
     if (W) { cloudA = (cloudA + dt * H * 0.0035 * (0.6 + 0.4 * Math.abs(windX))) % W; cloudB = (cloudB + dt * H * 0.006 * (0.6 + 0.4 * Math.abs(windX))) % W; }
   }
 
+  // ------------------------------------------------------------------ the mouse
+  // Brushing through the crown shakes it and knocks petals loose. Swung at the samurai while he holds his sword, he blocks it.
+  const MS = { x: 0, y: 0, lx: 0, ly: 0, vx: 0, vy: 0, on: 0, sx: 0, sy: 0, svx: 0, svy: 0, cx: -1e5, cy: -1e5, shake: 0, pvx: 0, pvy: 0, acc: 0, clock: 0, grid: null, gScene: null, block: { t: -99, hx: 0, hy: 0, a: 0, power: 0 }, sparks: [], lastT: 0 };
+  const mouseAt = (x, y) => { const k = W / Math.max(1, window.innerWidth); MS.x = x * k; MS.y = y * k; if (!MS.on) { MS.lx = MS.x; MS.ly = MS.y; MS.vx = MS.vy = 0; } MS.on = 1; };
+  window.addEventListener('pointermove', e => mouseAt(e.clientX, e.clientY), { passive: true });
+  window.addEventListener('pointerdown', e => mouseAt(e.clientX, e.clientY), { passive: true });
+  document.addEventListener('pointerleave', () => { MS.on = 0; });
+  function inCrown(x, y) { // share of blossoms around a point, from a coarse map made once per scene
+    if (MS.gScene !== scene) {
+      const g = scene.ch * 2.5, gw = Math.ceil(W / g) + 1, gh = Math.ceil(H / g) + 1, a = new Uint8Array(gw * gh), pts = scene.blossomPts;
+      for (let i = 0; i < pts.length; i += 4) { const c = (pts[i] / g) | 0, r = (pts[i + 1] / g) | 0; if (c >= 0 && r >= 0 && c < gw && r < gh) a[r * gw + c] = 1; }
+      Object.assign(MS, { grid: a, gs: g, gw, gh, gScene: scene });
+    }
+    const c = (x / MS.gs) | 0, r = (y / MS.gs) | 0; let n = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cc = c + i, rr = r + j; if (cc >= 0 && rr >= 0 && cc < MS.gw && rr < MS.gh) n += MS.grid[rr * MS.gw + cc]; }
+    return n / 9;
+  }
+  function mouseTick(dt) {
+    if (!scene || dt <= 0) return;
+    MS.clock += dt;
+    const k = 1 - Math.exp(-dt * 22);
+    MS.vx += ((MS.x - MS.lx) / dt - MS.vx) * k; MS.vy += ((MS.y - MS.ly) / dt - MS.vy) * k; MS.lx = MS.x; MS.ly = MS.y;
+    MS.sx = (MS.x - camX - W / 2) / camZ + W / 2; MS.sy = (MS.y - camY - H / 2) / camZ + H / 2; MS.svx = MS.vx / camZ; MS.svy = MS.vy / camZ; // where it is in the scene
+    const sp = Math.hypot(MS.vx, MS.vy) / H, drive = MS.on ? inCrown(MS.sx, MS.sy) * clamp(sp * 1.6 - .06, 0, 1.6) : 0;
+    MS.shake = Math.max(MS.shake * Math.exp(-dt * 1.7), Math.min(1, drive));
+    if (drive > 0) { const f = 1 - Math.exp(-dt * 12); MS.cx = MS.shake > .05 && MS.cx > -1e4 ? lerp(MS.cx, MS.sx, f) : MS.sx; MS.cy = MS.shake > .05 && MS.cy > -1e4 ? lerp(MS.cy, MS.sy, f) : MS.sy; }
+    const cap3 = scene.ch * 4.5, f2 = 1 - Math.exp(-dt * 6);
+    MS.pvx = lerp(MS.pvx, drive > 0 ? clamp(MS.svx * .08, -cap3, cap3) : 0, f2); MS.pvy = lerp(MS.pvy, drive > 0 ? clamp(MS.svy * .08, -cap3, cap3) : 0, f2);
+    MS.acc += drive * dt * 50 * Math.min(1.5, CFG.petals);
+    for (let tries = 0; MS.acc >= 1 && tries < 40; tries++) { // petals shaken loose where it passes
+      const i = PS.nBack + Math.floor(prng() * Math.max(1, PS.nMidEnd - PS.nBack)); if (PS.kind[i] !== 1) continue;
+      MS.acc -= 1; spawn(i, false, true);
+      PS.x[i] = MS.sx + (prng() - .5) * scene.ch * 5; PS.y[i] = MS.sy + (prng() - .5) * scene.ch * 3.5; PS.vx[i] += MS.svx * (.1 + .15 * prng()); PS.vy[i] = MS.svy * .08 + scene.ch * (prng() - .7) * 3; PS.fade[i] = .7;
+    }
+    MS.acc = Math.min(MS.acc, 3);
+  }
+
   // ------------------------------------------------------------------ the samurai and his cat
   // A small skeleton is posed every frame, then filled with characters on a fine grid. Units: 1 = his height, feet at 0, y up, facing right.
   // One day = 360 s: wakes at sunrise, trains, eats, has the adventure of the day, trains, pets the cat at sunset, sleeps all night.
@@ -1349,6 +1389,32 @@ void main(){
     }
     const gr = ground(rx), PX = x => X0 + (rx + F * x) * h, PY = y => Y0 - (gr + y) * h; // his own frame -> screen
     for (const j of J) p[j][1] += (ground(rx + F * p[j][0]) - gr) * (1 - sstep(.22, .5, p[j][1])); // follow the slope of the island
+    { // the mouse swung at him while he holds the sword: he turns the blade across its path and blocks it
+      const B = MS.block, sdt = clamp(simT - MS.lastT, 0, .05); MS.lastT = simT;
+      if (MS.on && p.armed > .7 && awake > .9 && !night) {
+        const sh = [p.neck[0], p.neck[1] - .035], mx = ((MS.sx - X0) / h - rx) / F - sh[0], my = (Y0 - MS.sy) / h - gr - sh[1], vx = MS.svx / h / F, vy = -MS.svy / h, sp = Math.hypot(vx, vy), d = Math.hypot(mx, my);
+        if (d < .62 && d > .05 && sp > 1.1 && -(mx * vx + my * vy) > .2 * d * sp && simT - B.t > .14) {
+          const ux = vx / sp, uy = vy / sp, ir = clamp(d, .24, .5), ix = mx / d * ir, iy = my / d * ir;
+          let best = null;
+          for (const sg of [1, -1]) { const nx = -uy * sg, ny = ux * sg, hx = ix - nx * .27, hy = iy - ny * .27, l = Math.hypot(hx, hy), sc = l + (ny < 0 ? .14 : 0); if (!best || sc < best[5]) best = [hx, hy, l, nx, ny, sc]; }
+          let [hx, hy, l, nx, ny] = best; if (l > .34) { hx *= .34 / l; hy *= .34 / l; }
+          Object.assign(B, { t: simT, hx: sh[0] + hx, hy: sh[1] + hy, a: Math.atan2(ny, nx) * 180 / Math.PI, power: clamp(sp / 4, .3, 1) });
+          const px = PX(sh[0] + ix), py = PY(sh[1] + iy);
+          for (let i = 0; i < 16; i++) { const an = Math.atan2(-uy, -ux * F) + (prng() - .5) * 2.6, v = h * (1.2 + 2.6 * prng()) * B.power; MS.sparks.push([px, py, Math.cos(an) * v, -Math.sin(an) * v, .25 + .35 * prng(), i % 3 ? '*' : i % 2 ? '✦' : '·']); }
+          MS.sparks.push([px, py, 0, 0, .22, 'FLASH']);
+          if (!CFG.reduced) { camX += h * .02 * B.power * (prng() - .5); camY += h * .02 * B.power * (prng() - .5); }
+        }
+      }
+      const dt0 = simT - B.t, kb = sstep(0, .06, dt0) * (1 - sstep(.32, .8, dt0)) * sstep(.6, .85, p.armed);
+      if (kb > 0) {
+        const lerpA = (a, b, k) => { let d = ((b - a) % 360 + 540) % 360 - 180; return a + d * k; }, a = B.a * Math.PI / 180, ring = 7 * Math.sin(dt0 * 70) * Math.exp(-dt0 * 9);
+        p.hr[0] = lerp(p.hr[0], B.hx, kb); p.hr[1] = lerp(p.hr[1], B.hy, kb); p.hl[0] = lerp(p.hl[0], B.hx - Math.cos(a) * .065, kb); p.hl[1] = lerp(p.hl[1], B.hy - Math.sin(a) * .065, kb);
+        p.sw = lerpA(p.sw, B.a + ring, kb); const back = .03 * B.power * kb * Math.exp(-dt0 * 4); p.hip[0] -= back * .6; p.neck[0] -= back; p.head[0] -= back * 1.3; p.hat -= 6 * back / .03;
+      }
+      MS.blocking = kb;
+      for (const sp of MS.sparks) { sp[0] += sp[2] * sdt; sp[1] += sp[3] * sdt; sp[3] += h * 6 * sdt; sp[2] *= Math.exp(-sdt * 3); sp[4] -= sdt; }
+      MS.sparks = MS.sparks.filter(sp => sp[4] > 0);
+    }
     const petting = env(181.4, 183, 201.8, 203.2);
     if (petting > 0) { const w = Math.sin(simT * 3.2), hx = .345 + .035 * w, hy = ground(.44) + .32 + .008 * w; p.hr[0] = lerp(p.hr[0], hx, petting); p.hr[1] = lerp(p.hr[1], hy, petting); }
 
@@ -1450,7 +1516,7 @@ void main(){
         const hp = sv ? arcHand(p, 'hr', u, Math.min(1, u)) : [lerp(p.a.hr[0], p.b.hr[0], u), lerp(p.a.hr[1], p.b.hr[1], u)], hx = hp[0], hy = hp[1], a = lerp(p.a.sw, p.b.sw, u) * Math.PI / 180, al = (1 - clamp(after, 0, 1)) * (.25 + .75 * i / 45);
         for (const [rr, sc, g] of [[.56, 1.2, '*'], [.5, 1, '+'], [.42, .9, '·']]) emit(LX(hx + Math.cos(a) * rr), LY(hy + Math.sin(a) * rr), GI[g], cell0 * sc, u > .6 ? C_STEEL : C_PINK, 1.2, al * (rr > .5 ? 1 : .55));
       }
-      if (SWING[p.name] && p.since > 0 && p.since < p.len * .75) { // motion blur: the blade where it was a few milliseconds ago, fainter and fainter
+      if (SWING[p.name] && p.since > 0 && p.since < p.len * .75 && !(MS.blocking > .05)) { // motion blur: the blade where it was a few milliseconds ago, fainter and fainter
         const r0 = samRaw(t), h0 = arcHand(r0, 'hr', r0.ew, r0.eb), dx = p.hr[0] - h0[0], dy = p.hr[1] - h0[1];
         for (let k = 1; k <= 9; k++) {
           const r = samRaw(t - k / 300); if (!r.swing || r.cur !== r0.cur) break;
@@ -1466,6 +1532,10 @@ void main(){
       const bx = p.hl[0] + .035, by = p.hl[1] + .045; begin(cell0 * .85); cap([bx - .035, by], .022, [bx + .035, by], .022, C_RED, ['(', ')', 'u'], 1.1); cap([bx - .025, by + .026], .014, [bx + .025, by + .026], .014, [1.2, 1.15, 1.1], ['8', 'o', '%'], 1.1); flush(meal);
       const m = [lerp(bx, p.hr[0] - .07, p.bite), lerp(by + .04, p.hr[1], p.bite)]; line(p.hr[0] + .03, p.hr[1] + .05, m[0], m[1], '-', cell0 * .8, C_STRAW, 1, meal); line(p.hr[0] + .045, p.hr[1] + .04, m[0] + .012, m[1] - .004, '-', cell0 * .8, C_STRAW, .8, meal);
       for (let i = 0; i < 3; i++) { const f = (simT * .4 + i / 3) % 1; emit(X0 + (bx - .02 + .02 * i + .012 * Math.sin(simT * 2 + i * 2)) * h, Y0 - (by + .06 + f * .12) * h, GI['~'], cell0 * .8, [.9, .8, .95], .7, Math.sin(f * Math.PI) * .5 * meal, 1.4); }
+    }
+    for (const sp of MS.sparks) { // sparks of the blocked blow
+      if (sp[5] === 'FLASH') { const f = sp[4] / .22; emit(sp[0], sp[1], GI['✦'], cell0 * (2 + 5 * (1 - f)), [1.6, 1.4, 1.1], 1.4, f, simT * 3); emit(sp[0], sp[1], GI.O, cell0 * (1 + 6 * (1 - f)), C_PINK, 1.1, f * .5); continue; }
+      emit(sp[0], sp[1], GI[sp[5]], cell0 * (.7 + .6 * Math.min(1, sp[4] * 3)), sp[4] > .2 ? [1.6, 1.35, .7] : [1.4, .6, .9], 1.3, Math.min(1, sp[4] * 4), Math.atan2(sp[3], sp[2]));
     }
     if (night) cuts(nv);
     if (out) adventure(adv.name, av);
@@ -1706,6 +1776,7 @@ void main(){
     gl.uniform1f(g.u.uGlobal, light * (1 + 0.08 * dawn) * (0.9 + 0.1 * moonI)); gl.uniform3f(g.u.uMoonOff, moonX, moonY, moonA * (1 - sunHid)); gl.uniform1f(g.u.uDay, day); gl.uniform1f(g.u.uSun, sunUp);
     gl.uniform1f(g.u.uRipple, 1 + 2.2 * evEnv + 0.5 * gust); gl.uniform1f(g.u.uBreath, breath); gl.uniform2f(g.u.uBasePt, scene.base.x, scene.base.y);
     gl.uniform2f(g.u.uAtlas, ATLAS_COLS, ATLAS_ROWS);
+    gl.uniform4f(g.u.uMouse, MS.cx, MS.cy, scene.ch * 13, CFG.reduced ? MS.shake * .5 : MS.shake); gl.uniform4f(g.u.uMouseV, MS.pvx, MS.pvy, MS.clock, 0);
   }
   function layer(par, blur, wr = 0, wg = 0, wb = 0, wa = 0) { const u = P.glyph.u; gl.uniform4f(u.uWash, wr, wg, wb, wa); gl.uniform2f(u.uCam, camX, camY); gl.uniform1f(u.uZoom, camZ); gl.uniform1f(u.uPar, par); gl.uniform1f(u.uBlurAdd, blur); }
   function drawRange(vao, count) { if (count > 0) { gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count); } }
@@ -1771,7 +1842,7 @@ void main(){
       const sdt = dt * CFG.speed * (CFG.reduced ? 0.55 : 1);
       simT += sdt; updateWind(sdt); updatePetals(sdt);
     }
-    writePetals(); updateSamurai(); render();
+    mouseTick(dt); writePetals(); updateSamurai(); render();
     fpsN++; frameMs.push(dtMs); if (frameMs.length > 240) frameMs.shift();
     if (now - fpsT > 500) { fpsShown = fpsN * 1000 / (now - fpsT); fpsT = now; fpsN = 0; if (CFG.debug) showDebug(); }
   }
@@ -1829,9 +1900,9 @@ void main(){
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     return +((performance.now() - t0) / n).toFixed(2);
   }
-  function step(dt) { simT += dt; updateWind(dt); updatePetals(dt); writePetals(); updateSamurai(); render(); } // used by the video recorder
+  function step(dt) { simT += dt; updateWind(dt); updatePetals(dt); mouseTick(dt); writePetals(); updateSamurai(); render(); } // used by the video recorder
   function setQuality(q) { CFG.quality = q; rebuild(); return scene.stats; }
-  window.__sakura = { CFG, bench, step, stop, get light() { return { day, dawn, sunUp, moonA }; }, seek(t) { simT = t; nextEv = Math.max(nextEv, t + 20); }, setQuality, get stats() { return Object.assign({ fps: fpsShown, particles: PS.n, W, H }, scene && scene.stats); } };
+  window.__sakura = { CFG, bench, step, stop, mouse: mouseAt, get light() { return { day, dawn, sunUp, moonA }; }, seek(t) { simT = t; nextEv = Math.max(nextEv, t + 20); }, setQuality, get stats() { return Object.assign({ fps: fpsShown, particles: PS.n, W, H }, scene && scene.stats); } };
 
   simT = (document.documentElement.dataset.clock && !params.get('tod') ? (Date.now() / 1000) % CFG.cycle / CFG.cycle : CFG.tod) * CFG.cycle; // new-tab page follows the wall clock
   nextEv = simT + 45;
