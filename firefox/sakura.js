@@ -1235,6 +1235,12 @@ void main(){
   let samVAO = null, samN = 0, samCells = new Map();
   // hip, neck, head, back foot, front foot, left hand, right hand, sword angle (deg), hat tilt, knee spread (1 = cross-legged)
   const POSE = {
+    kamae: { hip: [0, .41], neck: [.05, .7], head: [.07, .8], fb: [-.21, 0], ff: [.19, 0], hl: [.17, .47], hr: [.23, .51], sw: 32, hat: 3, sit: 0 },      // low stance, knees bent, point at the eyes
+    jodan: { hip: [-.03, .43], neck: [-.02, .73], head: [0, .83], fb: [-.22, 0], ff: [.16, 0], hl: [-.01, .99], hr: [.04, 1.02], sw: 122, hat: -6, sit: 0 }, // sword raised over the head, weight back
+    kiri: { hip: [.08, .36], neck: [.18, .63], head: [.22, .72], fb: [-.24, 0], ff: [.33, 0], hl: [.37, .45], hr: [.43, .48], sw: -6, hat: 9, sit: 0 },       // the straight cut, stepping in
+    hasso: { hip: [-.01, .42], neck: [.01, .72], head: [.04, .82], fb: [-.21, 0], ff: [.17, 0], hl: [.07, .73], hr: [.11, .79], sw: 98, hat: -2, sit: 0 },  // sword upright by the shoulder
+    kesa: { hip: [.07, .36], neck: [.16, .63], head: [.2, .72], fb: [-.24, 0], ff: [.31, 0], hl: [.27, .37], hr: [.32, .39], sw: -42, hat: 10, sit: 0 },     // the diagonal cut, finishing low
+    gyaku: { hip: [.06, .42], neck: [.11, .72], head: [.14, .82], fb: [-.2, 0], ff: [.25, 0], hl: [.33, .84], hr: [.38, .88], sw: 62, hat: -4, sit: 0 },     // the rising cut
     guard: { hip: [0, .45], neck: [.03, .74], head: [.05, .84], fb: [-.16, 0], ff: [.15, 0], hl: [.2, .5], hr: [.25, .54], sw: 38, hat: 0, sit: 0 },
     raise: { hip: [-.02, .47], neck: [0, .77], head: [.02, .87], fb: [-.14, 0], ff: [.1, 0], hl: [.06, 1.0], hr: [.1, 1.03], sw: 138, hat: -6, sit: 0 },
     slash: { hip: [.08, .38], neck: [.17, .66], head: [.21, .75], fb: [-.22, 0], ff: [.28, 0], hl: [.38, .42], hr: [.43, .45], sw: -14, hat: 8, sit: 0 },
@@ -1264,9 +1270,12 @@ void main(){
     sleep: { hip: [.02, .08], neck: [-.28, .12], head: [-.39, .13], fb: [.4, .02], ff: [.24, .02], hl: [-.08, .19], hr: [-.13, .2], sw: 200, hat: 62, sit: 0 },
   };
   // [second, pose, seconds the move into it takes]
-  const drill = (K, from, n) => { for (let k = 0; k < n; k++) { const b = from + k * 6.4; K.push([b, 'raise', 1.3], [b + 1.5, 'slash', .55], [b + 2.3, 'guard', 1.1], [b + 3.4, 'low', 1.2], [b + 4.6, 'rise', .55], [b + 5.4, 'guard', 1]); } };
+  // One set every 6.4 s, from the stance: raise, a breath, the cut (stepping in), hold it, rise again... then back to the stance.
+  const drill = (K, from, n) => { for (let k = 0; k < n; k++) { const b = from + k * 6.4;
+    if (k % 2 === 0) K.push([b, 'jodan', .9], [b + 1.2, 'kiri', .32], [b + 1.85, 'jodan', .7], [b + 2.85, 'kiri', .32], [b + 3.5, 'jodan', .7], [b + 4.5, 'kiri', .32], [b + 5.15, 'kamae', 1]);
+    else K.push([b, 'hasso', .9], [b + 1.2, 'kesa', .34], [b + 1.9, 'hasso', .75], [b + 2.95, 'kesa', .34], [b + 3.65, 'gyaku', .34], [b + 4.3, 'jodan', .55], [b + 4.95, 'kiri', .32], [b + 5.5, 'kamae', .85]); } };
   // A cut (u 0..1 over the key): a small pull back, the whip through and 10% past the target, then it settles back. Smooth all the way.
-  const SWING = { slash: 1, rise: 1 }, q5 = u => u * u * u * (u * (u * 6 - 15) + 10);
+  const SWING = { slash: 1, rise: 1, kiri: 1, kesa: 1, gyaku: 1 }, q5 = u => u * u * u * (u * (u * 6 - 15) + 10);
   const whip = u => -.08 * Math.sin(Math.PI * clamp(u / .24, 0, 1)) ** 2 + 1.1 * q5(clamp((u - .14) / .36, 0, 1)) - .1 * q5(clamp((u - .5) / .5, 0, 1));
   // The five adventures. keys: poses; walk: [from, to, place]; face: [second, +1 right / -1 left]. Seconds count from the start of the adventure, places are in heights from his spot.
   const SHORE = 9; // "walk to the water": the real place is measured on the island
@@ -1283,29 +1292,34 @@ void main(){
   // Every night something climbs out of the lake. He wakes, waits, is suddenly behind it; it stands still for a breath, the cuts light up, it falls apart into petals.
   // walk entries with a 4th value are the leap: he is simply there.
   // It wades out, walks up the island, stops to roar (he drops into his stance), comes on faster, and time stops mid-stride.
-  const NIGHT = 258, ROAR = 12.1, LEAP = 18.4, SPLIT = LEAP + 1.7, NIGHT_LEN = LEAP + 26.6, MON0 = -7.3;
-  const monSpeed = n => .14 * (sstep(1.6, 2.6, n) - sstep(5.4, 6.4, n)) + .5 * (sstep(6, 7.4, n) - sstep(10.4, 11.9, n)) + .64 * sstep(ROAR + 2, ROAR + 3.2, n);
+  const ARMED0 = n => ['guard', 'raise', 'slash', 'low', 'rise', 'cut', 'kamae', 'jodan', 'kiri', 'hasso', 'kesa', 'gyaku'].includes(n);
+  const NIGHT = 258, ROAR = 16.2, LEAP = 25.6, SPLIT = LEAP + 1.7, NIGHT_LEN = LEAP + 26.6, MON0 = -7.3;
+  const monSpeed = n => .14 * (sstep(1.6, 2.6, n) - sstep(5.4, 6.4, n)) + .2751 * (sstep(6, 7.6, n) - sstep(ROAR - 2.2, ROAR - .4, n)) + .3521 * sstep(ROAR + 2, ROAR + 3.4, n); // slow, like the dead
   const MON_D = new Float32Array(Math.ceil(LEAP / .02) + 2); for (let i = 1; i < MON_D.length; i++) MON_D[i] = MON_D[i - 1] + .02 * monSpeed((i - .5) * .02);
   const monDist = n => { const f = clamp(n, 0, LEAP) / .02, i = Math.min(MON_D.length - 2, f | 0); return lerp(MON_D[i], MON_D[i + 1], f - i); };
   const monX = n => MON0 + monDist(n), BEHIND = monX(LEAP) - 1.25;
-  const MON_STRIDE = monDist(ROAR) / Math.max(1, Math.round(monDist(ROAR) / .45)) * 2; // fitted so it stops to roar with both feet down
-  const VISITOR = { name: 'visitor', keys: [[4.2, 'sit', .9], [5.3, 'stand', .8], [ROAR + .5, 'iai', .9], [LEAP, 'cut', .1], [LEAP + 2.8, 'noto', 1], [LEAP + 4.8, 'stand', 1.2], [LEAP + 20.6, 'sit', 1.9], [LEAP + 23, 'sleep', 2.6]],
+  const MON_STRIDE = monDist(ROAR) / Math.max(1, Math.round(monDist(ROAR) / .34)) * 2; // fitted so it stops to roar with both feet down
+  const VISITOR = { name: 'visitor', keys: [[4.2, 'sit', .9], [9.5, 'stand', .9], [ROAR + .5, 'iai', .9], [LEAP, 'cut', .1], [LEAP + 2.8, 'noto', 1], [LEAP + 4.8, 'stand', 1.2], [LEAP + 20.6, 'sit', 1.9], [LEAP + 23, 'sleep', 2.6]],
     walk: [[LEAP, LEAP, BEHIND, 1], [LEAP + 6.8, LEAP + 19.8, 0]], face: [[5.5, -1], [LEAP + 5.4, 1]] };
   const DAYS = ADVENTURES.map(v => {
-    const K = [[8, 'sit', 2.2], [10.6, 'stand', 1.8], [12.6, 'stretch', 1.3], [14.8, 'guard', 1]]; drill(K, 16, 4);
+    const K = [[8, 'sit', 2.2], [10.6, 'stand', 1.8], [12.6, 'stretch', 1.3], [14.6, 'kamae', 1.8]]; drill(K, 16.6, 4);
     K.push([42.8, 'stand', 1.8], [45.2, 'sit', 2.4]);
     for (let k = 0; k < 7; k++) K.push([48.6 + k * 3, 'eat', 1.4], [50.1 + k * 3, 'bite', 1.3]);
     K.push([69.6, 'sit', 1.6], [72.4, 'stand', 1.8]);
     for (const [t, pose, len] of v.keys) K.push([ADV + t, pose, len]);
-    K.push([147, 'guard', 2]); drill(K, 150, 3);
+    K.push([147, 'kamae', 1.8]); drill(K, 149.2, 3);
     K.push([170.4, 'stand', 1.8], [172.8, 'sit', 2.4], [181, 'pet', 1.6], [202.4, 'sit', 1.6], [204.8, 'sleep', 2.8]);
     for (const [t, pose, len] of VISITOR.keys) K.push([NIGHT + t, pose, len]);
     return K;
   });
   let SAM_KEYS = DAYS[0];
+  // the moments he draws (+1) or sheathes (-1) the sword; the night's draw is too fast to see and is left out
+  const SW_EV = DAYS.map(K => { const E = []; for (let i = 1; i < K.length; i++) { const a = ARMED0(K[i - 1][1]), b = ARMED0(K[i][1]); if (b && !a && K[i][0] < NIGHT) E.push([K[i][0], 1, K[i - 1][1]]); if (a && !b) E.push([K[i][0], -1, K[i - 1][1]]); } return E; });
+  const DRAW_LEN = 1.75, SHEATH_LEN = 2.5;
+  const lerpA = (a, b, k) => { const d = ((b - a) % 360 + 540) % 360 - 180; return a + d * k; };
   const dayBase = Math.floor(Date.now() / 1000 / CFG.cycle); // so a fresh start does not always begin with the same adventure
   const J = ['hip', 'neck', 'head', 'fb', 'ff', 'hl', 'hr'];
-  const ARMED = ['guard', 'raise', 'slash', 'low', 'rise', 'cut'], isArmed = n => ARMED.includes(n) ? 1 : 0;
+  const ARMED = ['guard', 'raise', 'slash', 'low', 'rise', 'cut', 'kamae', 'jodan', 'kiri', 'hasso', 'kesa', 'gyaku'], isArmed = n => ARMED.includes(n) ? 1 : 0;
   function samRaw(t) {
     t = ((t % SAM_LOOP) + SAM_LOOP) % SAM_LOOP;
     let k = SAM_KEYS.length - 1; while (k > 0 && SAM_KEYS[k][0] > t) k--;
@@ -1387,8 +1401,47 @@ void main(){
         p.hr[0] = lerp(p.hr[0], .07 - sw, wk * p.free); p.hl[0] = lerp(p.hl[0], .04 + sw, wk * p.free);
       }
     }
+    { const B = MS.block, s0 = simT - B.t; if (B.push && s0 >= 0 && s0 < 1.6) rx += F * B.push * sstep(0, .1, s0) * (1 - sstep(.55, 1.45, s0)); } // a heavy blow pushes him back; he steps back in
     const gr = ground(rx), PX = x => X0 + (rx + F * x) * h, PY = y => Y0 - (gr + y) * h; // his own frame -> screen
     for (const j of J) p[j][1] += (ground(rx + F * p[j][0]) - gr) * (1 - sstep(.22, .5, p[j][1])); // follow the slope of the island
+    // ---- the sword. Drawn for real: the hand takes the hilt, the left hand pulls the sheath back, the blade slides out until the tip leaves the mouth,
+    // then turns forward. Put away for real: a flick, the blade turned around to the mouth, slid in slowly, the last bit with a click.
+    const lowS = Math.max(p.sit, clamp(1 - Math.abs(p.neck[1] - p.hip[1]) / .2, 0, 1)), sdx = lerp(-.38, -.35, lowS), sdy = lerp(-.15, -.08, lowS), sdl = Math.hypot(sdx, sdy), sd = [sdx / sdl, sdy / sdl], sdA = Math.atan2(sd[1], sd[0]) * 180 / Math.PI;
+    const mouth0 = [p.hip[0] + .05, p.hip[1] + .05], along = k => [mouth0[0] + sd[0] * k, mouth0[1] + sd[1] * k], grip = along(-.045);
+    const sws = { drawn: p.armed > .5, hx: p.hr[0], hy: p.hr[1], ang: p.sw, clip: .56, fs: 1, off: 0, glint: 0, gx: 0, gy: 0 };
+    if (!sws.drawn) { sws.hx = grip[0]; sws.hy = grip[1]; sws.ang = sdA; sws.clip = 0; }
+    {
+      let ev = null; for (const e of SW_EV[advNo]) { const s0 = t - e[0]; if (s0 >= 0 && s0 < (e[1] > 0 ? DRAW_LEN : SHEATH_LEN)) ev = [e[1], s0, e[2]]; }
+      const turn = tr => { const c = Math.cos(Math.PI * tr); return [Math.abs(c), c >= 0 ? sdA : sdA + 180]; }; // the blade turning in front of him, seen from the side: it shortens, then grows the other way
+      if (ev && ev[0] > 0) {
+        const s0 = ev[1], g = q5(clamp(s0 / .42, 0, 1)), kp = q5(clamp((s0 - .55) / .4, 0, 1)), tr = q5(clamp((s0 - .93) / .4, 0, 1)), W = g * (1 - q5(clamp((s0 - 1.25) / .5, 0, 1)));
+        const off = .21 * kp * (1 - tr), hp = along(-.045 - .31 * kp), hand = [lerp(hp[0], p.hr[0], tr * .7), lerp(hp[1], p.hr[1], tr * .7)];
+        const gL = g * (1 - q5(clamp((s0 - .95) / .45, 0, 1))), mouth = along(off);
+        p.hl[0] = lerp(p.hl[0], mouth[0] + sd[0] * .03, gL); p.hl[1] = lerp(p.hl[1], mouth[1] + sd[1] * .03, gL);
+        sws.off = off;
+        if (s0 < .55) { p.hr[0] = lerp(p.hr[0], grip[0], g); p.hr[1] = lerp(p.hr[1], grip[1], g); Object.assign(sws, { drawn: false, hx: grip[0], hy: grip[1], ang: sdA, clip: 0 }); }
+        else {
+          const [fs, ang] = turn(tr);
+          p.hr[0] = lerp(p.hr[0], hand[0], W); p.hr[1] = lerp(p.hr[1], hand[1], W);
+          Object.assign(sws, { drawn: true, hx: p.hr[0], hy: p.hr[1], ang: lerpA(p.sw, ang, W), fs: lerp(1, fs, W), clip: kp < 1 ? .045 + .52 * kp : .56 });
+        }
+        sws.glint = sstep(.86, .94, s0) - sstep(.98, 1.25, s0); [sws.gx, sws.gy] = mouth;
+      } else if (ev) {
+        const s0 = ev[1], P0 = POSE[ev[2]] || POSE.kamae, fl = q5(clamp(s0 / .2, 0, 1)), bk = q5(clamp((s0 - .22) / .3, 0, 1)), tr = q5(clamp((s0 - .55) / .5, 0, 1));
+        const ki = clamp((s0 - 1.1) / .85, 0, 1) ** 1.8, kp = 1 - ki, W = 1 - q5(clamp((s0 - 2.0) / .45, 0, 1));
+        const off = .21 * (s0 < 1.1 ? q5(clamp((s0 - .55) / .5, 0, 1)) : kp), mouth = along(off), C = [P0.hr[0] + .1, P0.hr[1] - .08], ready = along(-.045 - .31);
+        let hand = [lerp(P0.hr[0], C[0], fl), lerp(P0.hr[1], C[1], fl)]; const mv = q5(clamp((s0 - .4) / .65, 0, 1));
+        hand = [lerp(hand[0], ready[0], mv), lerp(hand[1], ready[1], mv)];
+        if (s0 >= 1.1) hand = along(-.045 - .31 * kp);
+        const gL = q5(clamp((s0 - .25) / .35, 0, 1)) * W; p.hl[0] = lerp(p.hl[0], mouth[0] + sd[0] * .03, gL); p.hl[1] = lerp(p.hl[1], mouth[1] + sd[1] * .03, gL);
+        sws.off = off;
+        if (s0 < 1.95) {
+          let ang = lerpA(lerpA(P0.sw, -28, fl), sdA + 180, bk), fs = 1; if (s0 >= .55) [fs, ang] = turn(1 - tr);
+          p.hr[0] = hand[0]; p.hr[1] = hand[1]; Object.assign(sws, { drawn: true, hx: hand[0], hy: hand[1], ang, fs, clip: s0 >= 1.1 ? .045 + .52 * kp : .56 });
+        } else { p.hr[0] = lerp(p.hr[0], grip[0], W); p.hr[1] = lerp(p.hr[1], grip[1], W); Object.assign(sws, { drawn: false, hx: grip[0], hy: grip[1], ang: sdA, clip: 0 }); }
+        sws.glint = .7 * (sstep(1.9, 1.95, s0) - sstep(2, 2.3, s0)); [sws.gx, sws.gy] = mouth;
+      }
+    }
     { // the mouse swung at him while he holds the sword: he turns the blade across its path and blocks it
       const B = MS.block, sdt = clamp(simT - MS.lastT, 0, .05); MS.lastT = simT;
       if (MS.on && p.armed > .7 && awake > .9 && !night) {
@@ -1398,18 +1451,28 @@ void main(){
           let best = null;
           for (const sg of [1, -1]) { const nx = -uy * sg, ny = ux * sg, hx = ix - nx * .27, hy = iy - ny * .27, l = Math.hypot(hx, hy), sc = l + (ny < 0 ? .14 : 0); if (!best || sc < best[5]) best = [hx, hy, l, nx, ny, sc]; }
           let [hx, hy, l, nx, ny] = best; if (l > .34) { hx *= .34 / l; hy *= .34 / l; }
-          Object.assign(B, { t: simT, hx: sh[0] + hx, hy: sh[1] + hy, a: Math.atan2(ny, nx) * 180 / Math.PI, power: clamp(sp / 4, .3, 1) });
+          Object.assign(B, { t: simT, hx: sh[0] + hx, hy: sh[1] + hy, a: Math.atan2(ny, nx) * 180 / Math.PI, power: clamp(sp / 4, .3, 1), ux, uy });
+          B.push = Math.sign(ux || 1) * .17 * B.power;
+          for (const fx of [p.fb[0], p.ff[0]]) for (let i = 0; i < 5; i++) MS.sparks.push([PX(fx + (prng() - .5) * .08), PY(.01), -F * Math.sign(ux || 1) * h * (.3 + .6 * prng()), -h * (.2 + .5 * prng()), .35 + .3 * prng(), i % 2 ? ',' : '·', [.9, .62, .85]]); // dust kicked up as he is pushed
           const px = PX(sh[0] + ix), py = PY(sh[1] + iy);
           for (let i = 0; i < 16; i++) { const an = Math.atan2(-uy, -ux * F) + (prng() - .5) * 2.6, v = h * (1.2 + 2.6 * prng()) * B.power; MS.sparks.push([px, py, Math.cos(an) * v, -Math.sin(an) * v, .25 + .35 * prng(), i % 3 ? '*' : i % 2 ? '✦' : '·']); }
           MS.sparks.push([px, py, 0, 0, .22, 'FLASH']);
           if (!CFG.reduced) { camX += h * .02 * B.power * (prng() - .5); camY += h * .02 * B.power * (prng() - .5); }
         }
       }
-      const dt0 = simT - B.t, kb = sstep(0, .06, dt0) * (1 - sstep(.32, .8, dt0)) * sstep(.6, .85, p.armed);
+      const dt0 = simT - B.t, arm = sstep(.6, .85, p.armed), kb = sstep(0, .06, dt0) * (1 - sstep(.32, .8, dt0)) * arm;
       if (kb > 0) {
-        const lerpA = (a, b, k) => { let d = ((b - a) % 360 + 540) % 360 - 180; return a + d * k; }, a = B.a * Math.PI / 180, ring = 7 * Math.sin(dt0 * 70) * Math.exp(-dt0 * 9);
+        const a = B.a * Math.PI / 180, ring = 7 * Math.sin(dt0 * 70) * Math.exp(-dt0 * 9);
         p.hr[0] = lerp(p.hr[0], B.hx, kb); p.hr[1] = lerp(p.hr[1], B.hy, kb); p.hl[0] = lerp(p.hl[0], B.hx - Math.cos(a) * .065, kb); p.hl[1] = lerp(p.hl[1], B.hy - Math.sin(a) * .065, kb);
-        p.sw = lerpA(p.sw, B.a + ring, kb); const back = .03 * B.power * kb * Math.exp(-dt0 * 4); p.hip[0] -= back * .6; p.neck[0] -= back; p.head[0] -= back * 1.3; p.hat -= 6 * back / .03;
+        p.sw = lerpA(p.sw, B.a + ring, kb); sws.hx = p.hr[0]; sws.hy = p.hr[1]; sws.ang = p.sw; sws.fs = 1; sws.clip = .56;
+      }
+      if (dt0 >= 0 && dt0 < 1.6 && B.power) { // the weight of it: knees give, the body sinks and leans away, the blade is pressed back toward him, then he steps back in
+        const w = B.power * sstep(0, .07, dt0) * (1 - sstep(.25, 1, dt0)) * arm, back = .055 * w;
+        p.hip[1] -= .085 * w; p.neck[1] -= .08 * w; p.head[1] -= .08 * w; p.hip[0] -= back * .5; p.neck[0] -= back; p.head[0] -= back * 1.3; p.hat -= 8 * w;
+        p.fb[0] -= .05 * w; p.ff[0] += .025 * w;
+        const press = .04 * w; for (const j of ['hl', 'hr']) { p[j][0] += (B.ux || 0) * press; p[j][1] += (B.uy || 0) * press - .035 * w; }
+        sws.hx = p.hr[0]; sws.hy = p.hr[1];
+        const st = dt0 - .62; if (st > 0 && Math.abs(B.push) > .04) { p.ff[1] += .04 * Math.sin(Math.PI * clamp(st / .38, 0, 1)); p.fb[1] += .035 * Math.sin(Math.PI * clamp((st - .38) / .38, 0, 1)); }
       }
       MS.blocking = kb;
       for (const sp of MS.sparks) { sp[0] += sp[2] * sdt; sp[1] += sp[3] * sdt; sp[3] += h * 6 * sdt; sp[2] *= Math.exp(-sdt * 3); sp[4] -= sdt; }
@@ -1482,8 +1545,8 @@ void main(){
     const lying = clamp(1 - Math.abs(p.neck[1] - p.hip[1]) / .2, 0, 1);
     begin(cell0);
     { // sheath at the hip
-      const a = [p.hip[0] + .05, p.hip[1] + .05], low = Math.max(p.sit, lying), b = [p.hip[0] - lerp(.33, .3, low), p.hip[1] - lerp(.1, .03, low)];
-      cap(a, .013, b, .011, C_SAYA, ['=', '='], 1.5);
+      const a = along(sws.off), b = [a[0] + sd[0] * .48, a[1] + sd[1] * .48];
+      cap(a, .013, b, .011, C_SAYA, ['=', '='], 1.5); cap(a, .016, [a[0] + sd[0] * .025, a[1] + sd[1] * .025], .016, C_GOLD, ['=', 'o'], 1.1);
       const kb = bend(p.hip, p.fb, lerp(.25, .21, p.sit), 1 - 2 * sstep(.2, .8, p.sit)), kf = bend(p.hip, p.ff, lerp(.25, .21, p.sit), 1);
       const ua = .185, sh = [p.neck[0], p.neck[1] - .035], el = bend(sh, p.hl, ua, -1), er = bend(sh, p.hr, ua, -1);
       cap(sh, .034, el, .036, C_RED2, T_ROBE, .95); cap(el, .04, p.hl, .03, C_RED2, T_ROBE, .95); cap(p.hl, .02, p.hl, .02, C_SKIN, T_SKIN);      // far arm
@@ -1503,17 +1566,31 @@ void main(){
       cap(sh, .04, er, .042, C_RED, T_ROBE, 1.08); cap(er, .046, p.hr, .034, C_RED, T_ROBE, 1.08); cap(p.hr, .021, p.hr, .021, C_SKIN, T_SKIN, 1.1); // near arm
     }
     flush();
-    const sw = (hx, hy, ang, len) => { // len 0 = in the sheath, 1 = fully drawn
-      const a = ang * Math.PI / 180, c = Math.cos(a), q = Math.sin(a), al = sstep(0, .25, len); line(hx - c * .07, hy - q * .07, hx + c * .035, hy + q * .035, '=', cell0, C_SAYA, 2.4, al);
-      const n = 20; for (let i = 0; i <= n; i++) { const r = .06 + .5 * i / n; emit(LX(hx + c * r), LY(hy + q * r), GI['-'], cell0 * 1.5, C_STEEL, 1.25, clamp(len * (n + 1) - i, 0, 1), -a); }
-      emit(LX(hx + c * .045), LY(hy + q * .045), GI['0'], cell0, C_GOLD, 1.2, al);
+    const sw = (hx, hy, ang, clip, fs = 1) => { // clip: how much of the blade is out of the sheath; fs < 1 while the blade turns toward us
+      const a = ang * Math.PI / 180, c = Math.cos(a) * fs, q = Math.sin(a) * fs; line(hx - c * .07, hy - q * .07, hx + c * .035, hy + q * .035, '=', cell0, C_SAYA, 2.4, 1);
+      const n = 20; for (let i = 0; i <= n; i++) { const r = .06 + .5 * i / n; if (r > clip) break; emit(LX(hx + c * r), LY(hy + q * r), GI['-'], cell0 * 1.5, C_STEEL, 1.25, 1, -a); }
+      emit(LX(hx + c * .045), LY(hy + q * .045), GI['0'], cell0, C_GOLD, 1.2, 1);
     };
-    if (blade > 0) {
-      const sv = SWING[p.name], fast = sv || p.len < .3, after = sv ? (p.since - p.len * .5) / .45 : fast ? p.since / .55 : 9;
-      const reach = sv ? clamp(whip(clamp(p.since / p.len, 0, 1)), 0, 1.1) : clamp(p.since / p.len, 0, 1) ** 2;
-      if (fast && after < 1) for (let i = 0; i < 46; i++) { // the cut leaves an arc of light
+    const crescent = () => { // the slash: a pixel crescent that grows with the blade, white on its edge, ice blue, deep blue inside, a green ribbon through it; its tail then chases its head and it thins away
+      const s0 = p.since, head = clamp(whip(clamp(s0 / p.len, 0, 1)), 0, 1.04), tail = head * q5(clamp((s0 - p.len * .5) / .42, 0, 1)), fade = 1 - sstep(p.len * .55, p.len * .55 + .45, s0);
+      if (head - tail < .015 || fade <= 0) return;
+      const gs = Math.max(2, cell0 * .78), G = new Map(), RO = .61, TM = .17 * (.3 + .7 * fade), WH = [1.2, 1.2, 1.32], ICE = [.42, .66, 1.25], DEEP = [.16, .22, .72], RIB = [.12, 1, .55];
+      const at = u => { const hp = arcHand(p, 'hr', u, Math.min(1, u)), a = lerp(p.a.sw, p.b.sw, u) * Math.PI / 180; return [hp[0], hp[1], Math.cos(a), Math.sin(a)]; };
+      const N = clamp(Math.ceil(Math.abs(p.b.sw - p.a.sw) * Math.PI / 180 * RO * (head - tail) * h / (gs * .45)), 8, 160), put = (x, y, rf, w) => { const X = Math.round(LX(x) / gs), Y = Math.round(LY(y) / gs), k = X * 65536 + Y, o = G.get(k); if (!o || (rf < 0 ? o[2] >= 0 && o[2] < .8 : o[2] >= 0 && o[2] < rf)) G.set(k, [X * gs, Y * gs, rf, w]); };
+      for (let i = 0; i <= N; i++) {
+        const w = i / N, [hx, hy, c, q] = at(lerp(tail, head, w)), th = Math.sin(Math.PI * Math.pow(w, .62)) ** .8 * TM, M = Math.max(1, Math.ceil(th * h / (gs * .45)));
+        for (let j = 0; j <= M; j++) { const rf = j / M, r = RO - th * (1 - rf); put(hx + c * r, hy + q * r, rf, w); }
+        if (w > .3) for (const o of [0, .1]) { const r = RO - th * (.45 + o + .3 * Math.sin(w * 6.5 + 1)); put(hx + c * r, hy + q * r, -1, w); }
+      }
+      for (const v of G.values()) { const rf = v[2]; emit(v[0], v[1], blkI, gs * 1.06, rf < 0 ? RIB : rf > .84 ? WH : rf > .3 ? ICE : DEEP, 1, fade * (.6 + .4 * v[3])); }
+    };
+    if (sws.drawn) {
+      const sv = SWING[p.name], fast = !sv && p.len < .3, after = fast ? p.since / .55 : 9;
+      const reach = clamp(p.since / p.len, 0, 1) ** 2;
+      if (sv && !(MS.blocking > .05)) crescent();
+      if (fast && after < 1) for (let i = 0; i < 46; i++) { // the night's cut leaves an arc of light
         const u = i / 45 * reach; if (reach <= .02) break;
-        const hp = sv ? arcHand(p, 'hr', u, Math.min(1, u)) : [lerp(p.a.hr[0], p.b.hr[0], u), lerp(p.a.hr[1], p.b.hr[1], u)], hx = hp[0], hy = hp[1], a = lerp(p.a.sw, p.b.sw, u) * Math.PI / 180, al = (1 - clamp(after, 0, 1)) * (.25 + .75 * i / 45);
+        const hp = [lerp(p.a.hr[0], p.b.hr[0], u), lerp(p.a.hr[1], p.b.hr[1], u)], hx = hp[0], hy = hp[1], a = lerp(p.a.sw, p.b.sw, u) * Math.PI / 180, al = (1 - clamp(after, 0, 1)) * (.25 + .75 * i / 45);
         for (const [rr, sc, g] of [[.56, 1.2, '*'], [.5, 1, '+'], [.42, .9, '·']]) emit(LX(hx + Math.cos(a) * rr), LY(hy + Math.sin(a) * rr), GI[g], cell0 * sc, u > .6 ? C_STEEL : C_PINK, 1.2, al * (rr > .5 ? 1 : .55));
       }
       if (SWING[p.name] && p.since > 0 && p.since < p.len * .75 && !(MS.blocking > .05)) { // motion blur: the blade where it was a few milliseconds ago, fainter and fainter
@@ -1524,9 +1601,9 @@ void main(){
           for (let i = 3; i <= 12; i++) { const rr = .06 + .5 * i / 12; emit(LX(hq[0] + dx + c * rr), LY(hq[1] + dy + q * rr), GI['-'], cell0 * 1.4, i > 8 ? C_STEEL : [.95, .75, 1.2], 1.1, al * (.4 + .6 * i / 12), -a); }
         }
       }
-      sw(p.hr[0], p.hr[1], p.sw, blade);
-    }
-    if (blade < 1) { const a = [p.hip[0] + .05, p.hip[1] + .05]; line(a[0] + .03, a[1] + .012, a[0] + .1, a[1] + .03, '=', cell0, C_GOLD, .9, 1 - blade); }
+      sw(sws.hx, sws.hy, sws.ang, sws.clip, sws.fs);
+    } else sw(sws.hx, sws.hy, sws.ang, 0);
+    if (sws.glint > 0) { emit(LX(sws.gx), LY(sws.gy), GI['✦'], cell0 * (1 + 2.2 * sws.glint), [1.6, 1.5, 1.3], 1.3, sws.glint, simT * 2); emit(LX(sws.gx), LY(sws.gy), GI['-'], cell0 * 4 * sws.glint, [1.5, 1.45, 1.6], 1.2, sws.glint * .8, 0); }
     const meal = env(48.5, 49.6, 69.2, 70.2);
     if (meal > 0) { // rice bowl, chopsticks, steam
       const bx = p.hl[0] + .035, by = p.hl[1] + .045; begin(cell0 * .85); cap([bx - .035, by], .022, [bx + .035, by], .022, C_RED, ['(', ')', 'u'], 1.1); cap([bx - .025, by + .026], .014, [bx + .025, by + .026], .014, [1.2, 1.15, 1.1], ['8', 'o', '%'], 1.1); flush(meal);
@@ -1535,7 +1612,7 @@ void main(){
     }
     for (const sp of MS.sparks) { // sparks of the blocked blow
       if (sp[5] === 'FLASH') { const f = sp[4] / .22; emit(sp[0], sp[1], GI['✦'], cell0 * (2 + 5 * (1 - f)), [1.6, 1.4, 1.1], 1.4, f, simT * 3); emit(sp[0], sp[1], GI.O, cell0 * (1 + 6 * (1 - f)), C_PINK, 1.1, f * .5); continue; }
-      emit(sp[0], sp[1], GI[sp[5]], cell0 * (.7 + .6 * Math.min(1, sp[4] * 3)), sp[4] > .2 ? [1.6, 1.35, .7] : [1.4, .6, .9], 1.3, Math.min(1, sp[4] * 4), Math.atan2(sp[3], sp[2]));
+      emit(sp[0], sp[1], GI[sp[5]], cell0 * (.7 + .6 * Math.min(1, sp[4] * 3)), sp[6] || (sp[4] > .2 ? [1.6, 1.35, .7] : [1.4, .6, .9]), sp[6] ? 1 : 1.3, Math.min(1, sp[4] * 4), Math.atan2(sp[3], sp[2]));
     }
     if (night) cuts(nv);
     if (out) adventure(adv.name, av);
@@ -1552,7 +1629,7 @@ void main(){
       for (let i = 0; i < 7; i++) { const f = (simT * .45 + i / 7) % 1; for (const sx of [-1, 1]) emit(X0 + (mx0 + sx * (.12 + .75 * f)) * h, s.waterY + h * (.02 + .035 * (i % 3)), GI['~'], cell0 * 1.3, [.5, 1.1, 1.05], 1.1, (1 - f) * .8 * stir); }
       for (let i = 0; i < 12; i++) { const f = (simT * .9 + ih(i, 1, 61)) % 1, x = mx0 + (ih(i, 2, 62) - .5) * .9; emit(X0 + x * h, s.waterY - f * h * (.1 + .35 * ih(i, 3, 63) * up), GI[i % 2 ? 'o' : '°'], cell0 * (.8 + .6 * ih(i, 4, 64)), [.55, 1.1, 1.1], 1, Math.sin(f * Math.PI) * .9 * (sstep(.2, 1.4, n) - sstep(4.6, 6.2, n))); }
       if (up <= 0 || n > SPLIT + 4.6) return;
-      const T = nn, wI = clamp(monSpeed(nn) / .45, 0, 1), q = .05 + monDist(nn) / MON_STRIDE, ph = 2 * Math.PI * q; // its own clock stops when time does
+      const T = nn, wI = clamp(monSpeed(nn) / .27, 0, 1), q = .05 + monDist(nn) / MON_STRIDE, ph = 2 * Math.PI * q; // its own clock stops when time does
       const rear = sstep(ROAR - .7, ROAR + .1, nn) - sstep(ROAR + 1.4, ROAR + 2.2, nn), roar = sstep(ROAR, ROAR + .25, nn) - sstep(ROAR + 1.3, ROAR + 1.8, nn), stalk = sstep(ROAR + 2.1, ROAR + 3.4, nn), climb = 1 - sstep(4.2, 6.6, n);
       const hitOn = held && alive ? sstep(LEAP + .7, LEAP + .75, n) : 0, jolt = .012 * Math.sin(n * 90) * hitOn, hit = 1 + .9 * Math.max(0, Math.sin(n * 57)) * hitOn;
       const QX = x => X0 + (mx + (x + jolt) * S) * h, QY = y => Y0 - (base + y * S) * h; LX = QX; LY = QY;
@@ -1560,19 +1637,20 @@ void main(){
       const T_M = ['%', '&', '8', '#', '@', '$'], T_M2 = ['x', '%', 's', '&'], T_B = ['=', '-', '=', '~'], T_BONE = ['|', '/', '\\'];
       const gnd = x => (Math.max(ground(mx + x * S), yw - .22) - gy0) / S; // the ground under a point of it, in its own units
       // the stride: each foot is planted for 62% of it and swings forward for the rest
-      const R = .62 * MON_STRIDE / S / 2, foot = o => { const f = (((q + o) % 1) + 1) % 1; if (f < .62) return [R - 2 * R * f / .62, 0, f]; const u = (f - .62) / .38; return [-R + R * (1 - Math.cos(Math.PI * u)), .07 * Math.sin(Math.PI * u), f]; };
+      const R = .62 * MON_STRIDE / S / 2, foot = o => { const f = (((q + o) % 1) + 1) % 1; if (f < .62) return [R - 2 * R * f / .62, 0, f]; const u = (f - .62) / .38; return [-R + R * (1 - Math.cos(Math.PI * u)), (o ? .022 : .07) * Math.sin(Math.PI * u), f]; }; // the far leg barely lifts: it drags
       // hips drop as each foot lands; the upper body leans over them and breathes
-      const breath = Math.sin(T * 1.4), bob = -.02 * wI * Math.cos(2 * ph - .63);
-      const hip = [.015 * Math.sin(ph) * wI, .44 + bob - .05 * stalk + .04 * rear - .1 * climb + .005 * breath];
-      const L = .16 + .08 * wI + .14 * stalk - .5 * rear + .25 * climb + .03 * Math.sin(T * .6) + .02 * Math.cos(2 * ph - 1.4) * wI, cL = Math.cos(L), sL = Math.sin(L);
+      // each step lands heavily (the dragging leg harder), the whole body lurches forward and sways
+      const breath = Math.sin(T * 1.4), thud = Math.max(0, Math.cos(2 * ph - .63)) ** 3, lame = Math.max(0, Math.cos(ph - .3)) ** 4, bob = -wI * (.03 * Math.cos(2 * ph - .63) + .025 * lame);
+      const hip = [.03 * Math.sin(ph) * wI, .44 + bob - .05 * stalk + .04 * rear - .1 * climb + .005 * breath];
+      const L = .2 + .08 * wI + .1 * stalk - .5 * rear + .25 * climb + .03 * Math.sin(T * .6) + (.07 * thud + .05 * lame) * wI, cL = Math.cos(L), sL = Math.sin(L);
       const U2 = (x, y) => [hip[0] + x * cL + y * sL, hip[1] - x * sL + y * cL];
-      const N = U2(.2, .31), hA = .3 * L - .08 - .65 * roar + .12 * stalk - .12 * climb + .05 * Math.sin(T * .9) + .04 * Math.cos(2 * ph - 2) * wI, cH = Math.cos(hA), sH = Math.sin(hA);
+      const N = U2(.2, .31), hA = .3 * L - .08 - .65 * roar + .12 * stalk - .12 * climb + .09 * Math.sin(T * .7) + (.08 * Math.cos(2 * ph - 2.2) + .1 * lame) * wI * (1 - roar), cH = Math.cos(hA), sH = Math.sin(hA);
       const HP = (x, y) => [N[0] + x * cH + y * sH, N[1] - x * sH + y * cH];
       const jaw = .1 + .04 * breath + .85 * roar + .16 * stalk * (.5 + .5 * Math.sin(T * 2.3)), JP = HP(.09, -.045), cJ = Math.cos(hA + jaw), sJ = Math.sin(hA + jaw), JW = (x, y) => [JP[0] + x * cJ + y * sJ, JP[1] - x * sJ + y * cJ];
       const arm = sx => { // sx 1 near, -1 far: hangs and swings against its leg, reaches up when it roars, forward when it stalks
-        const sh = U2(sx > 0 ? .15 : .1, sx > 0 ? .3 : .32), swing = -Math.cos(ph) * sx * wI;
-        let x = sh[0] + .1 + .14 * swing + .22 * stalk, y = .24 + .03 * Math.sin(T * 1.3 + sx) + .14 * stalk + .03 * Math.max(0, swing);
-        x = lerp(x, sh[0] + (sx > 0 ? .3 : .08), rear); y = lerp(y, sh[1] + (sx > 0 ? .14 : .26), rear);
+        const sh = U2(sx > 0 ? .15 : .1, sx > 0 ? .3 : .32), swing = -Math.cos(ph - .7) * sx * wI; // loose arms, swinging late
+        let x = sh[0] + .12 + .16 * swing + .2 * stalk, y = .22 + .03 * Math.sin(T * 1.3 + sx) + .12 * stalk + .04 * Math.max(0, swing) - .03 * thud * wI;
+        x = lerp(x, sh[0] - (sx > 0 ? .44 : .36), rear); y = lerp(y, sh[1] + (sx > 0 ? .04 : .14), rear); // it throws its arms back to roar
         x = lerp(x, sh[0] + .38, climb); y = lerp(y, sh[1] - .02, climb);
         const dx = x - sh[0], dy = y - sh[1], d = Math.hypot(dx, dy), m = .49; if (d > m) { x = sh[0] + dx / d * m; y = sh[1] + dy / d * m; }
         return [sh, bend(sh, [x, y], .25, -1), [x, y]];
@@ -1650,7 +1728,7 @@ void main(){
         if (!CFG.reduced && !held) camY += h * .004 * k * k * wI * (.5 + .5 * stalk);
       }
       if (!CFG.reduced && !held && roar > 0) { camX += h * .006 * roar * Math.sin(n * 61); camY += h * .005 * roar * Math.sin(n * 73); }
-      for (let i = 0; i < 9; i++) { const f = (simT * 1.1 + ih(i, 7, 65)) % 1, x = (ih(i, 8, 66) - .4) * .5; emit(QX(x), QY(.5) + f * Hm * .45, GI[i % 2 ? "'" : '·'], cell0, [.5, 1.05, 1.1], 1, (QY(.5) + f * Hm * .45 < s.waterY ? 1 : 0) * (1 - f) * .9 * sstep(2.6, 3.4, n) * (1 - .7 * sstep(9, 12, n))); } // it is still dripping
+      for (let i = 0; i < 9; i++) { const f = (simT * 1.1 + ih(i, 7, 65)) % 1, x = (ih(i, 8, 66) - .4) * .5; emit(QX(x), QY(.5) + f * Hm * .45, GI[i % 2 ? "'" : '·'], cell0, [.5, 1.05, 1.1], 1, (QY(.5) + f * Hm * .45 < s.waterY ? 1 : 0) * (1 - f) * .9 * sstep(2.6, 3.4, n) * (1 - .7 * sstep(12, 16, n))); } // it is still dripping
     }
     // ---- the leap and the cuts, drawn over everything
     function cuts(n) {

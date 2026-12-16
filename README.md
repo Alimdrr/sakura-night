@@ -29,7 +29,8 @@
 
   ![Le démon du lac](captures/demon-du-lac.gif)
 
-- Interactif à la souris : passer la souris dans l'arbre secoue les fleurs et fait tomber des pétales ; balayer la souris contre le samouraï pendant son entraînement, il pare avec son sabre (étincelles).
+- Interactif à la souris : passer la souris dans l'arbre secoue les fleurs et fait tomber des pétales ; balayer la souris contre le samouraï pendant son entraînement, il pare avec son sabre (étincelles) ; le coup pèse : il plie les genoux et recule.
+- Entraînement : vrai kata au sabre (garde basse, sabre levé, coupe droite et diagonale, coupe remontante), chaque coupe laisse un croissant de lumière en pixel art. Il dégaine et rengaine pour de vrai (la lame glisse hors du fourreau, puis y rentre lentement jusqu'au déclic).
 
 - Un lecteur de musique dans la barre latérale : recherche par titre, artiste ou paroles (le morceau complet est joué par YouTube dans un onglet épinglé en arrière-plan, avec ses publicités, et commandé depuis le lecteur), recherche et téléchargement de morceaux et de sons libres, ajout de ses propres fichiers ou de liens collés (mp3, Jamendo, archive.org…), playlists, lecture qui continue d'une page à l'autre.
 - WhatsApp, Discord, Spotify, YouTube, Twitch, ChatGPT et Claude s'ouvrent dans un panneau sur le côté du navigateur.
@@ -65,7 +66,7 @@ Firefox 140 ou plus récent, sur ordinateur. Une seule extension contient tout :
 2. Faire glisser le fichier téléchargé dans la fenêtre de Firefox, puis cliquer sur **Ajouter**.
 3. Ouvrir un nouvel onglet et accepter si Firefox demande de garder la nouvelle page.
 
-L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt. Le lecteur de musique et le panneau des applications arrivent avec la version 1.15.0, en attente de signature.
+L'extension est signée par Mozilla : elle reste installée après la fermeture de Firefox et se met à jour toute seule depuis ce dépôt. Le lecteur de musique et le panneau des applications arrivent avec la version 1.16.0, en attente de signature.
 
 **Enlever :** ouvrir `about:addons`, puis **Supprimer** dans le menu de l'extension.
 
