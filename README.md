@@ -26,6 +26,9 @@
 - Une journée complète en 6 minutes : lever du soleil, journée rose et dorée, crépuscule, nuit étoilée.
 - Un petit samouraï et son chat : il s'entraîne et mange le jour, dort la nuit, et vit chaque jour une aventure différente (suivre un papillon, pêcher, jouer avec un cerf-volant, jouer de la flûte, balayer les pétales).
 - Chaque nuit, un démon sort du lac (cornes, crête d'épines, quatre yeux, mâchoire pleine de dents, longs bras griffus, queue) : il traverse l'île à pas lourds, s'arrête pour rugir, puis charge. Le samouraï passe derrière lui en un éclair et le découpe en pétales.
+
+  ![Le démon du lac](captures/demon-du-lac.gif)
+
 - Un lecteur de musique dans la barre latérale : recherche par titre, artiste ou paroles (le morceau complet est joué par YouTube dans un onglet épinglé en arrière-plan, avec ses publicités, et commandé depuis le lecteur), recherche et téléchargement de morceaux et de sons libres, ajout de ses propres fichiers ou de liens collés (mp3, Jamendo, archive.org…), playlists, lecture qui continue d'une page à l'autre.
 - WhatsApp, Discord, Spotify, YouTube, Twitch, ChatGPT et Claude s'ouvrent dans un panneau sur le côté du navigateur.
 - Densité, vent, pétales et vitesse réglables.
