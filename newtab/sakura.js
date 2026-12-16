@@ -1190,7 +1190,7 @@ void main(){
   // ------------------------------------------------------------------ the samurai and his cat
   // A small skeleton is posed every frame, then filled with characters on a fine grid. Units: 1 = his height, feet at 0, y up, facing right.
   // One day = 360 s: wakes at sunrise, trains, eats, has the adventure of the day, trains, pets the cat at sunset, sleeps all night.
-  const SAM_LOOP = DAY, SAM_MAX = 12000, ADV = 76, ADV_LEN = 70; // the adventure takes seconds 76..146
+  const SAM_LOOP = DAY, SAM_MAX = 20000, ADV = 76, ADV_LEN = 70; // the adventure takes seconds 76..146
   const samBuf = gl.createBuffer(), samOut = new Float32Array(SAM_MAX * STRIDE);
   let samVAO = null, samN = 0, samCells = new Map();
   // hip, neck, head, back foot, front foot, left hand, right hand, sword angle (deg), hat tilt, knee spread (1 = cross-legged)
@@ -1224,7 +1224,10 @@ void main(){
     sleep: { hip: [.02, .08], neck: [-.28, .12], head: [-.39, .13], fb: [.4, .02], ff: [.24, .02], hl: [-.08, .19], hr: [-.13, .2], sw: 200, hat: 62, sit: 0 },
   };
   // [second, pose, seconds the move into it takes]
-  const drill = (K, from, n) => { for (let k = 0; k < n; k++) { const b = from + k * 6.4; K.push([b, 'raise', 1.3], [b + 1.5, 'slash', .26], [b + 2.3, 'guard', 1.1], [b + 3.4, 'low', 1.2], [b + 4.7, 'rise', .28], [b + 5.4, 'guard', 1]); } };
+  const drill = (K, from, n) => { for (let k = 0; k < n; k++) { const b = from + k * 6.4; K.push([b, 'raise', 1.3], [b + 1.5, 'slash', .55], [b + 2.3, 'guard', 1.1], [b + 3.4, 'low', 1.2], [b + 4.6, 'rise', .55], [b + 5.4, 'guard', 1]); } };
+  // A cut (u 0..1 over the key): a small pull back, the whip through and 10% past the target, then it settles back. Smooth all the way.
+  const SWING = { slash: 1, rise: 1 }, q5 = u => u * u * u * (u * (u * 6 - 15) + 10);
+  const whip = u => -.08 * Math.sin(Math.PI * clamp(u / .24, 0, 1)) ** 2 + 1.1 * q5(clamp((u - .14) / .36, 0, 1)) - .1 * q5(clamp((u - .5) / .5, 0, 1));
   // The five adventures. keys: poses; walk: [from, to, place]; face: [second, +1 right / -1 left]. Seconds count from the start of the adventure, places are in heights from his spot.
   const SHORE = 9; // "walk to the water": the real place is measured on the island
   const ADVENTURES = [
@@ -1239,9 +1242,15 @@ void main(){
   ];
   // Every night something climbs out of the lake. He wakes, waits, is suddenly behind it; it stands still for a breath, the cuts light up, it falls apart into petals.
   // walk entries with a 4th value are the leap: he is simply there.
-  const NIGHT = 258, LEAP = 10.8, SPLIT = 12.5, NIGHT_LEN = 37, BEHIND = -4.3;
-  const VISITOR = { name: 'visitor', keys: [[4.2, 'sit', .9], [5.3, 'stand', .8], [6.8, 'iai', .9], [LEAP, 'cut', .1], [13.6, 'noto', 1], [15.6, 'stand', 1.2], [31.4, 'sit', 1.9], [33.8, 'sleep', 2.6]],
-    walk: [[LEAP, LEAP, BEHIND, 1], [17.6, 30.6, 0]], face: [[5.5, -1], [16.2, 1]] };
+  // It wades out, walks up the island, stops to roar (he drops into his stance), comes on faster, and time stops mid-stride.
+  const NIGHT = 258, ROAR = 12.1, LEAP = 18.4, SPLIT = LEAP + 1.7, NIGHT_LEN = LEAP + 26.6, MON0 = -7.3;
+  const monSpeed = n => .14 * (sstep(1.6, 2.6, n) - sstep(5.4, 6.4, n)) + .5 * (sstep(6, 7.4, n) - sstep(10.4, 11.9, n)) + .64 * sstep(ROAR + 2, ROAR + 3.2, n);
+  const MON_D = new Float32Array(Math.ceil(LEAP / .02) + 2); for (let i = 1; i < MON_D.length; i++) MON_D[i] = MON_D[i - 1] + .02 * monSpeed((i - .5) * .02);
+  const monDist = n => { const f = clamp(n, 0, LEAP) / .02, i = Math.min(MON_D.length - 2, f | 0); return lerp(MON_D[i], MON_D[i + 1], f - i); };
+  const monX = n => MON0 + monDist(n), BEHIND = monX(LEAP) - 1.25;
+  const MON_STRIDE = monDist(ROAR) / Math.max(1, Math.round(monDist(ROAR) / .45)) * 2; // fitted so it stops to roar with both feet down
+  const VISITOR = { name: 'visitor', keys: [[4.2, 'sit', .9], [5.3, 'stand', .8], [ROAR + .5, 'iai', .9], [LEAP, 'cut', .1], [LEAP + 2.8, 'noto', 1], [LEAP + 4.8, 'stand', 1.2], [LEAP + 20.6, 'sit', 1.9], [LEAP + 23, 'sleep', 2.6]],
+    walk: [[LEAP, LEAP, BEHIND, 1], [LEAP + 6.8, LEAP + 19.8, 0]], face: [[5.5, -1], [LEAP + 5.4, 1]] };
   const DAYS = ADVENTURES.map(v => {
     const K = [[8, 'sit', 2.2], [10.6, 'stand', 1.8], [12.6, 'stretch', 1.3], [14.8, 'guard', 1]]; drill(K, 16, 4);
     K.push([42.8, 'stand', 1.8], [45.2, 'sit', 2.4]);
@@ -1261,19 +1270,34 @@ void main(){
     t = ((t % SAM_LOOP) + SAM_LOOP) % SAM_LOOP;
     let k = SAM_KEYS.length - 1; while (k > 0 && SAM_KEYS[k][0] > t) k--;
     const cur = SAM_KEYS[k], prev = SAM_KEYS[(k + SAM_KEYS.length - 1) % SAM_KEYS.length], u = clamp((t - cur[0]) / cur[2], 0, 1);
-    return { cur, prev, a: POSE[prev[1]], b: POSE[cur[1]], u, e: u * u * u * (u * (u * 6 - 15) + 10), since: t - cur[0] };
+    const e = q5(u), sw = SWING[cur[1]] ? 1 : 0;
+    return { cur, prev, a: POSE[prev[1]], b: POSE[cur[1]], u, e, swing: sw, ew: sw ? whip(u) : e, eb: sw ? q5(Math.min(1, u / .6)) : e, since: t - cur[0] };
+  }
+  // during a cut the hands swing round the shoulder (not straight through the body) and reach out at the middle of it
+  function arcHand(r, j, e, eb) {
+    const A = r.a, B = r.b, ax = A.neck[0], ay = A.neck[1] - .035, bx = B.neck[0], by = B.neck[1] - .035;
+    const ta = Math.atan2(A[j][1] - ay, A[j][0] - ax); let tb = Math.atan2(B[j][1] - by, B[j][0] - bx);
+    if (tb - ta > Math.PI) tb -= 2 * Math.PI; else if (ta - tb > Math.PI) tb += 2 * Math.PI;
+    const th = lerp(ta, tb, e), rr = lerp(Math.hypot(A[j][0] - ax, A[j][1] - ay), Math.hypot(B[j][0] - bx, B[j][1] - by), eb) + .045 * Math.sin(Math.PI * clamp(e, 0, 1));
+    return [lerp(ax, bx, eb) + Math.cos(th) * rr, lerp(ay, by, eb) + Math.sin(th) * rr];
   }
   // The pose is averaged over a short moment, so every move eases into the next one; the body leads, head and hat follow. Cuts stay crisp.
   const LAG = { hip: -.04, neck: 0, head: .07, fb: 0, ff: 0, hl: .03, hr: .03 }, SMN = 4;
   function samPose(t) {
     const n = samRaw(t), p = { name: n.cur[1], from: n.prev[1], u: n.u, since: n.since, len: n.cur[2], a: n.a, b: n.b, sw: 0, hat: 0, sit: 0, armed: 0, bite: 0, free: 0 };
-    let dist = 9; for (const k of SAM_KEYS) if (k[2] < .3) dist = Math.min(dist, Math.max(0, k[0] - t, t - k[0] - k[2]));
+    let dist = 9; for (const k of SAM_KEYS) if (k[2] < .3 || SWING[k[1]]) dist = Math.min(dist, Math.max(0, k[0] - t, t - k[0] - k[2]));
     const w = lerp(.05, .34, sstep(0, .55, dist)); let sum = 0;
     for (const j of J) p[j] = [0, 0];
     for (let i = -SMN; i <= SMN; i++) {
       const c = Math.cos(i / (SMN + 1) * Math.PI / 2), g = c * c, at = t + i / SMN * w, q = samRaw(at), o = samRaw(at - .1 * w / .34); sum += g;
-      for (const j of J) { const r = LAG[j] ? samRaw(at - LAG[j] * w / .34) : q; p[j][0] += g * lerp(r.a[j][0], r.b[j][0], r.e); p[j][1] += g * lerp(r.a[j][1], r.b[j][1], r.e); }
-      p.sw += g * lerp(q.a.sw, q.b.sw, q.e); p.sit += g * lerp(q.a.sit, q.b.sit, q.e); p.hat += g * lerp(o.a.hat, o.b.hat, o.e);
+      for (const j of J) {
+        const r = LAG[j] ? samRaw(at - LAG[j] * w / .34) : q;
+        if (r.swing && (j === 'hl' || j === 'hr')) { const v = arcHand(r, j, r.ew, r.eb); p[j][0] += g * v[0]; p[j][1] += g * v[1]; continue; }
+        const e = r.eb; let y = lerp(r.a[j][1], r.b[j][1], e);
+        if ((j === 'ff' || j === 'fb') && !r.a.sit && !r.b.sit) y += Math.min(.05, Math.abs(r.b[j][0] - r.a[j][0]) * .45) * Math.sin(Math.PI * e); // a foot that moves is lifted, never slid
+        p[j][0] += g * lerp(r.a[j][0], r.b[j][0], e); p[j][1] += g * y;
+      }
+      p.sw += g * lerp(q.a.sw, q.b.sw, q.ew); p.sit += g * lerp(q.a.sit, q.b.sit, q.e); p.hat += g * lerp(o.a.hat, o.b.hat, o.e);
       p.armed += g * lerp(isArmed(q.prev[1]), isArmed(q.cur[1]), q.e); p.bite += g * lerp(q.prev[1] === 'bite' ? 1 : 0, q.cur[1] === 'bite' ? 1 : 0, q.e); p.free += g * lerp(q.prev[1] === 'stand' ? 1 : 0, q.cur[1] === 'stand' ? 1 : 0, q.e);
     }
     for (const j of J) { p[j][0] /= sum; p[j][1] /= sum; }
@@ -1295,7 +1319,7 @@ void main(){
     const dayNo = dayBase + Math.floor(simT / CFG.cycle), advNo = CFG.adv ? CFG.adv - 1 : ((dayNo % 5) + 5) % 5, adv = ADVENTURES[advNo], av = t - ADV, out = av > 0 && av < ADV_LEN;
     SAM_KEYS = DAYS[advNo];
     const p = samPose(t), breath2 = Math.sin(simT * 1.6);
-    const t2 = t < 30 ? t + DAY : t, env = (a, b, c, d) => sstep(a, b, t2) - sstep(c, d, t2), nv = t - NIGHT, night = nv > 0 && nv < NIGHT_LEN, asleep = env(206.6, 209.1, 367.6, 369.2) * (1 - (sstep(3.4, 4.6, nv) - sstep(34, 36.4, nv))), awake = 1 - asleep;
+    const t2 = t < 30 ? t + DAY : t, env = (a, b, c, d) => sstep(a, b, t2) - sstep(c, d, t2), nv = t - NIGHT, night = nv > 0 && nv < NIGHT_LEN, asleep = env(206.6, 209.1, 367.6, 369.2) * (1 - (sstep(3.4, 4.6, nv) - sstep(LEAP + 23.2, LEAP + 25.6, nv))), awake = 1 - asleep;
     // small living motions: he never freezes completely
     p.hip[0] += .004 * awake * Math.sin(simT * .9); p.neck[0] += .007 * awake * Math.sin(simT * .9 - .5); p.head[0] += .009 * awake * Math.sin(simT * .9 - .9);
     p.hl[1] += .006 * awake * Math.sin(simT * 1.6 - .6); p.hr[1] += .006 * awake * Math.sin(simT * 1.6 - .8); p.sw += 1.6 * Math.sin(simT * 1.3);
@@ -1419,11 +1443,20 @@ void main(){
       emit(LX(hx + c * .045), LY(hy + q * .045), GI['0'], cell0, C_GOLD, 1.2, al);
     };
     if (blade > 0) {
-      const fast = p.len < .3, after = fast ? p.since / .55 : 9;
-      if (after < 1) for (let i = 0; i < 46; i++) { // the cut leaves an arc of light
-        const u = i / 45, e = fast ? clamp(p.since / p.len, 0, 1) ** 2 : 1; if (u > e) break;
-        const hx = lerp(p.a.hr[0], p.b.hr[0], u), hy = lerp(p.a.hr[1], p.b.hr[1], u), a = lerp(p.a.sw, p.b.sw, u) * Math.PI / 180, al = (1 - after) * (.25 + .75 * u);
+      const sv = SWING[p.name], fast = sv || p.len < .3, after = sv ? (p.since - p.len * .5) / .45 : fast ? p.since / .55 : 9;
+      const reach = sv ? clamp(whip(clamp(p.since / p.len, 0, 1)), 0, 1.1) : clamp(p.since / p.len, 0, 1) ** 2;
+      if (fast && after < 1) for (let i = 0; i < 46; i++) { // the cut leaves an arc of light
+        const u = i / 45 * reach; if (reach <= .02) break;
+        const hp = sv ? arcHand(p, 'hr', u, Math.min(1, u)) : [lerp(p.a.hr[0], p.b.hr[0], u), lerp(p.a.hr[1], p.b.hr[1], u)], hx = hp[0], hy = hp[1], a = lerp(p.a.sw, p.b.sw, u) * Math.PI / 180, al = (1 - clamp(after, 0, 1)) * (.25 + .75 * i / 45);
         for (const [rr, sc, g] of [[.56, 1.2, '*'], [.5, 1, '+'], [.42, .9, '·']]) emit(LX(hx + Math.cos(a) * rr), LY(hy + Math.sin(a) * rr), GI[g], cell0 * sc, u > .6 ? C_STEEL : C_PINK, 1.2, al * (rr > .5 ? 1 : .55));
+      }
+      if (SWING[p.name] && p.since > 0 && p.since < p.len * .75) { // motion blur: the blade where it was a few milliseconds ago, fainter and fainter
+        const r0 = samRaw(t), h0 = arcHand(r0, 'hr', r0.ew, r0.eb), dx = p.hr[0] - h0[0], dy = p.hr[1] - h0[1];
+        for (let k = 1; k <= 9; k++) {
+          const r = samRaw(t - k / 300); if (!r.swing || r.cur !== r0.cur) break;
+          const hq = arcHand(r, 'hr', r.ew, r.eb), a = lerp(r.a.sw, r.b.sw, r.ew) * Math.PI / 180, c = Math.cos(a), q = Math.sin(a), al = .3 * (1 - k / 10) * blade;
+          for (let i = 3; i <= 12; i++) { const rr = .06 + .5 * i / 12; emit(LX(hq[0] + dx + c * rr), LY(hq[1] + dy + q * rr), GI['-'], cell0 * 1.4, i > 8 ? C_STEEL : [.95, .75, 1.2], 1.1, al * (.4 + .6 * i / 12), -a); }
+        }
       }
       sw(p.hr[0], p.hr[1], p.sw, blade);
     }
@@ -1439,35 +1472,84 @@ void main(){
     if (asleep > 0) for (let i = 0; i < 3; i++) { const f = (simT * .22 + i / 3) % 1; emit(X0 + (p.head[0] + .06 + f * .16 + .02 * Math.sin(f * 9)) * h, Y0 - (p.head[1] + .12 + f * .42) * h, GI['z'], cell0 * (1 + 1.2 * f), [.95, .82, 1.15], 1, Math.sin(f * Math.PI) * .95 * asleep); }
     gl.bindBuffer(gl.ARRAY_BUFFER, samBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, samOut.subarray(0, samN * STRIDE));
 
-    // ---- the night visitor: a drowned ogre, hunched, long arms, glowing eyes
-    function visitorAt(n) { return lerp(-6.5, -6, sstep(1.6, 5, n)) + .95 * sstep(5, 7.1, n) + 1.95 * sstep(8.6, 10.7, n); }
+    // ---- the night visitor: a drowned lake demon. Hunched back with a ridge of spines, horns, four eyes, a jaw full of teeth,
+    // long clawed arms, legs bent like a beast's, a tail that drags. Its walk is driven by the distance it has covered, so the feet stay planted.
     function visitor(n) {
-      const S = 1.42, mx = visitorAt(n), yw = (Y0 - s.waterY) / h, up = sstep(1.8, 5.2, n), alive = n < SPLIT, held = n >= LEAP, still = held ? LEAP : n;
-      const gy0 = Math.max(ground(mx), yw - .22), base = lerp(yw - 1.65, gy0, up), moving = (sstep(5, 5.5, n) - sstep(6.7, 7.1, n)) + (sstep(8.6, 9, n) - sstep(10.3, 10.7, n));
+      const S = 1.5, nn = Math.min(n, LEAP), mx = monX(n), yw = (Y0 - s.waterY) / h, up = sstep(1.8, 6, n), alive = n < SPLIT, held = n >= LEAP;
+      const gy0 = Math.max(ground(mx), yw - .22), base = lerp(yw - 1.75, gy0, up);
       // rings, bubbles and drips where it comes out
-      const stir = sstep(0, 1.2, n) - sstep(6, 8, n);
-      for (let i = 0; i < 7; i++) { const f = (simT * .45 + i / 7) % 1; for (const sx of [-1, 1]) emit(X0 + (mx + sx * (.12 + .75 * f)) * h, s.waterY + h * (.02 + .035 * (i % 3)), GI['~'], cell0 * 1.3, [.5, 1.1, 1.05], 1.1, (1 - f) * .8 * stir); }
-      for (let i = 0; i < 12; i++) { const f = (simT * .9 + ih(i, 1, 61)) % 1, x = mx + (ih(i, 2, 62) - .5) * .9; emit(X0 + x * h, s.waterY - f * h * (.1 + .35 * ih(i, 3, 63) * up), GI[i % 2 ? 'o' : '°'], cell0 * (.8 + .6 * ih(i, 4, 64)), [.55, 1.1, 1.1], 1, Math.sin(f * Math.PI) * .9 * (sstep(.2, 1.4, n) - sstep(4.6, 6.2, n))); }
+      const stir = sstep(0, 1.2, n) - sstep(6, 8, n), mx0 = monX(1.5);
+      for (let i = 0; i < 7; i++) { const f = (simT * .45 + i / 7) % 1; for (const sx of [-1, 1]) emit(X0 + (mx0 + sx * (.12 + .75 * f)) * h, s.waterY + h * (.02 + .035 * (i % 3)), GI['~'], cell0 * 1.3, [.5, 1.1, 1.05], 1.1, (1 - f) * .8 * stir); }
+      for (let i = 0; i < 12; i++) { const f = (simT * .9 + ih(i, 1, 61)) % 1, x = mx0 + (ih(i, 2, 62) - .5) * .9; emit(X0 + x * h, s.waterY - f * h * (.1 + .35 * ih(i, 3, 63) * up), GI[i % 2 ? 'o' : '°'], cell0 * (.8 + .6 * ih(i, 4, 64)), [.55, 1.1, 1.1], 1, Math.sin(f * Math.PI) * .9 * (sstep(.2, 1.4, n) - sstep(4.6, 6.2, n))); }
       if (up <= 0 || n > SPLIT + 4.6) return;
-      const roar = sstep(7, 7.5, n) - sstep(8.5, 9, n), step = still * 3.6, w = Math.sin(step) * .13 * Math.min(1, moving + .0), sway = .025 * Math.sin(still * 1.7), jolt = held && alive ? .012 * Math.sin(n * 90) * Math.max(0, sstep(11.5, 11.6, n)) : 0;
+      const T = nn, wI = clamp(monSpeed(nn) / .45, 0, 1), q = .05 + monDist(nn) / MON_STRIDE, ph = 2 * Math.PI * q; // its own clock stops when time does
+      const rear = sstep(ROAR - .7, ROAR + .1, nn) - sstep(ROAR + 1.4, ROAR + 2.2, nn), roar = sstep(ROAR, ROAR + .25, nn) - sstep(ROAR + 1.3, ROAR + 1.8, nn), stalk = sstep(ROAR + 2.1, ROAR + 3.4, nn), climb = 1 - sstep(4.2, 6.6, n);
+      const hitOn = held && alive ? sstep(LEAP + .7, LEAP + .75, n) : 0, jolt = .012 * Math.sin(n * 90) * hitOn, hit = 1 + .9 * Math.max(0, Math.sin(n * 57)) * hitOn;
       const QX = x => X0 + (mx + (x + jolt) * S) * h, QY = y => Y0 - (base + y * S) * h; LX = QX; LY = QY;
-      const M1 = [.2, .74, .62], M2 = [.11, .44, .44], M3 = [.42, 1.0, .72], T_M = ['%', '&', '8', '#', '@', '$'], T_M2 = ['x', '%', 's', '&'], hit = held && alive ? 1 + .9 * Math.max(0, Math.sin(n * 57)) * sstep(11.5, 11.55, n) : 1;
-      const hip = [0, .36], ch = [.09 + sway - .04 * roar, .66 + .03 * roar], hd = [.23 + sway * 1.5 - .07 * roar, .8 + .07 * roar], lift = .1 * Math.sin(still * 1.3) + .3 * roar;
+      const M1 = [.17, .66, .6], M2 = [.08, .34, .4], BELLY = [.48, .88, .7], BONE = [1.15, 1.04, .82], BONE2 = [.7, .62, .52], SPINE = [.55, .36, .95], GLOW = [.35, 1.25, 1.15], MOUTH = [.8, .06, .16];
+      const T_M = ['%', '&', '8', '#', '@', '$'], T_M2 = ['x', '%', 's', '&'], T_B = ['=', '-', '=', '~'], T_BONE = ['|', '/', '\\'];
+      const gnd = x => (Math.max(ground(mx + x * S), yw - .22) - gy0) / S; // the ground under a point of it, in its own units
+      // the stride: each foot is planted for 62% of it and swings forward for the rest
+      const R = .62 * MON_STRIDE / S / 2, foot = o => { const f = (((q + o) % 1) + 1) % 1; if (f < .62) return [R - 2 * R * f / .62, 0, f]; const u = (f - .62) / .38; return [-R + R * (1 - Math.cos(Math.PI * u)), .07 * Math.sin(Math.PI * u), f]; };
+      // hips drop as each foot lands; the upper body leans over them and breathes
+      const breath = Math.sin(T * 1.4), bob = -.02 * wI * Math.cos(2 * ph - .63);
+      const hip = [.015 * Math.sin(ph) * wI, .44 + bob - .05 * stalk + .04 * rear - .1 * climb + .005 * breath];
+      const L = .16 + .08 * wI + .14 * stalk - .5 * rear + .25 * climb + .03 * Math.sin(T * .6) + .02 * Math.cos(2 * ph - 1.4) * wI, cL = Math.cos(L), sL = Math.sin(L);
+      const U2 = (x, y) => [hip[0] + x * cL + y * sL, hip[1] - x * sL + y * cL];
+      const N = U2(.2, .31), hA = .3 * L - .08 - .65 * roar + .12 * stalk - .12 * climb + .05 * Math.sin(T * .9) + .04 * Math.cos(2 * ph - 2) * wI, cH = Math.cos(hA), sH = Math.sin(hA);
+      const HP = (x, y) => [N[0] + x * cH + y * sH, N[1] - x * sH + y * cH];
+      const jaw = .1 + .04 * breath + .85 * roar + .16 * stalk * (.5 + .5 * Math.sin(T * 2.3)), JP = HP(.09, -.045), cJ = Math.cos(hA + jaw), sJ = Math.sin(hA + jaw), JW = (x, y) => [JP[0] + x * cJ + y * sJ, JP[1] - x * sJ + y * cJ];
+      const arm = sx => { // sx 1 near, -1 far: hangs and swings against its leg, reaches up when it roars, forward when it stalks
+        const sh = U2(sx > 0 ? .15 : .1, sx > 0 ? .3 : .32), swing = -Math.cos(ph) * sx * wI;
+        let x = sh[0] + .1 + .14 * swing + .22 * stalk, y = .24 + .03 * Math.sin(T * 1.3 + sx) + .14 * stalk + .03 * Math.max(0, swing);
+        x = lerp(x, sh[0] + (sx > 0 ? .3 : .08), rear); y = lerp(y, sh[1] + (sx > 0 ? .14 : .26), rear);
+        x = lerp(x, sh[0] + .38, climb); y = lerp(y, sh[1] - .02, climb);
+        const dx = x - sh[0], dy = y - sh[1], d = Math.hypot(dx, dy), m = .49; if (d > m) { x = sh[0] + dx / d * m; y = sh[1] + dy / d * m; }
+        return [sh, bend(sh, [x, y], .25, -1), [x, y]];
+      };
+      const drawArm = (A, col, gain, sx) => {
+        const [sh, el, hd] = A; cap(sh, .07, el, .052, col, T_M, gain); cap(el, .054, hd, .042, col, T_M2, gain); cap(hd, .045, hd, .045, col, T_M2, gain * 1.04);
+        const a0 = Math.atan2(hd[1] - el[1], hd[0] - el[0]), spread = 1 + .8 * rear;
+        for (let c = -1; c <= 1; c++) { const a = a0 + c * .34 * spread, b = a + .7, m = [hd[0] + Math.cos(a) * .055, hd[1] + Math.sin(a) * .055]; cap(hd, .015, m, .01, sx > 0 ? BONE : BONE2, T_BONE, gain); cap(m, .01, [m[0] + Math.cos(b) * .05, m[1] + Math.sin(b) * .05], .003, sx > 0 ? BONE : BONE2, T_BONE, gain); }
+      };
+      const legAt = (sx, o, col, gain) => {
+        const f = foot(o), hj = [hip[0] + .03 * sx, hip[1] - .03], cx = hip[0] + f[0], cy = gnd(cx) + f[1];
+        const hock = [cx - .075, cy + .12 + .3 * f[1]], kn = bend(hj, hock, .23, 1), toe = [cx + .03, cy + .03];
+        cap(hj, .1, kn, .066, col, T_M, gain); cap(kn, .058, hock, .04, col, T_M, gain); cap(hock, .04, toe, .033, col, T_M2, gain);
+        for (let c = -1; c <= 1; c++) cap([toe[0] + .01, toe[1] - .005 + c * .008], .012, [toe[0] + .085 + .012 * c, cy + .01 + .2 * f[1]], .003, sx > 0 ? BONE : BONE2, T_BONE, gain);
+        return [cx, cy, f[2]];
+      };
       begin(cell0);
-      const arm = (sx, col, gain) => { const sh = [ch[0] + .02, ch[1] + .05], el = [ch[0] + .16 + sx * .03, .5 + lift * .7 + sx * .05], ha = [ch[0] + .34 + sx * .05, .47 + lift + sx * .06];
-        cap(sh, .052 / 1, el, .042, col, T_M, gain); cap(el, .043, ha, .034, col, T_M2, gain); for (let c = -1; c <= 1; c++) cap(ha, .016, [ha[0] + .075, ha[1] - .03 + c * .035], .006, [1.1, 1.05, .85], ['/', '-', '\\'], 1.1); };
-      arm(-1, M2, .95);
-      cap(hip, .075, [-.05 - w, .19], .055, M2, T_M); cap([-.05 - w, .19], .055, [-.07 - w, .03 + Math.max(0, -Math.cos(step)) * .03 * moving], .045, M2, T_M); cap([-.07 - w, .02], .026, [.01 - w, .016], .022, M2, T_M2);
-      cap(hip, .08, [.07 + w, .19], .06, M1, T_M); cap([.07 + w, .19], .06, [.05 + w, .03 + Math.max(0, Math.cos(step)) * .03 * moving], .05, M1, T_M); cap([.05 + w, .02], .028, [.13 + w, .016], .024, M1, T_M2);
-      cap(hip, .1, ch, .135, M1, T_M, 1.02); cap([hip[0] + .05, hip[1] + .06], .05, [ch[0] + .06, ch[1] - .06], .06, M3, ['=', '-', '=', '~'], .8); // back and ribs
-      for (let k = 0; k < 5; k++) { const u = k / 4, x = lerp(hip[0] - .08, hd[0] - .07, u), y = lerp(hip[1] + .04, hd[1] + .04, u) + .03 * Math.sin(u * Math.PI); cap([x, y], .02, [x - .06, y + .055], .004, M3, ['^', '/', '<'], 1); } // fins down the back
-      cap(hd, .075, [hd[0] + .03, hd[1] - .015], .07, M1, T_M, 1.08);
-      cap([hd[0] + .03, hd[1] - .06 - .035 * roar], .035, [hd[0] + .1, hd[1] - .055 - .05 * roar], .024, M2, T_M2, 1.1); // jaw
-      cap([hd[0] - .02, hd[1] + .06], .02, [hd[0] - .05, hd[1] + .16], .005, [1.15, 1.05, .8], ['/', '|', '\\'], 1.05); cap([hd[0] + .045, hd[1] + .06], .02, [hd[0] + .065, hd[1] + .16], .005, [1.15, 1.05, .8], ['/', '|'], 1.05); // horns
-      arm(1, M1, 1.06);
-      for (const [x, y, l] of [[ch[0] - .03, ch[1] - .02, .2], [hip[0] + .04, hip[1] - .01, .13], [ch[0] + .16, .48 + lift * .7, .14]]) cap([x, y], .012, [x + .012 * Math.sin(still * 2 + x * 9), y - l], .008, [.3, .62, .22], ['|', 's', ')', '('], 1); // weed
+      const farArm = arm(-1), nearArm = arm(1);
+      legAt(-1, .5, M2, .9); drawArm(farArm, M2, .92, -1);
+      { // tail: thick at the root, drags its tip, swings with the walk and lifts when it roars
+        const root = U2(-.14, .02); let pv = root, pr = .08;
+        for (let i = 1; i <= 8; i++) { const u = i / 8, sway = (.025 + .05 * rear) * u * Math.sin(T * 1.7 - u * 3.2 + ph * .5), y = Math.max(.02 + .012 * u, lerp(root[1], .03, Math.pow(u, .7)) + sway + .14 * rear * u * u), nx = [root[0] - .64 * u, y], r = lerp(.075, .012, u);
+          cap(pv, pr, nx, r, M1, T_M, .9 - .1 * u); if (i < 7) cap([nx[0], nx[1] + r * .8], r * .35, [nx[0] - .03, nx[1] + r + .035 * (1 - u)], .003, SPINE, ['^', '/'], 1); pv = nx; pr = r; }
+      }
+      cap(hip, .11, U2(-.04, .12), .13, M1, T_M); cap(U2(-.04, .2), .15 + .004 * breath, U2(.04, .33), .15, M1, T_M, 1.02);       // haunches and hump
+      cap(U2(.06, .16), .14 + .006 * breath, U2(.15, .29), .12, M1, T_M, 1.04); cap(U2(.15, .29), .1, N, .072, M1, T_M, 1.04);   // chest and neck
+      cap(U2(.09, .02), .075, U2(.17, .2), .08, BELLY, T_B, .9);                                                                // pale belly
+      for (let k = 0; k < 6; k++) { const g = .7 + .6 * (.5 + .5 * Math.sin(T * 2.2 - k * .9)); cap(U2(lerp(.07, -.13, k / 5), lerp(.1, .33, k / 5)), .015, U2(lerp(.07, -.13, k / 5) + .01, lerp(.1, .33, k / 5)), .012, GLOW, ['o', '·', '°'], g); } // glowing spots
+      const BACK = [[.25, .39], [.17, .45], [.08, .48], [-.01, .48], [-.09, .44], [-.15, .36], [-.19, .25], [-.2, .13]];
+      for (let k = 0; k < BACK.length; k++) { // a ridge of spines, tallest on the hump, swept back
+        const a = U2(...BACK[Math.max(0, k - 1)]), b = U2(...BACK[Math.min(BACK.length - 1, k + 1)]), p0 = U2(...BACK[k]), tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1, len = .045 + .075 * Math.sin(Math.PI * (k + .5) / BACK.length) + .004 * Math.sin(T * 3 + k);
+        cap(p0, .03, [p0[0] + ty / tl * len + tx / tl * len * .55, p0[1] - tx / tl * len + ty / tl * len * .55], .004, SPINE, ['^', '/', '<'], 1.05);
+      }
+      const horn = (dx, dy, col, gain) => { const P = [[.05, .08], [.01, .16], [-.07, .215], [-.13, .2]].map(v => HP(v[0] + dx, v[1] + dy)); cap(P[0], .032, P[1], .022, col, T_BONE, gain); cap(P[1], .022, P[2], .013, col, T_BONE, gain); cap(P[2], .013, P[3], .003, col, T_BONE, gain); };
+      horn(.03, .012, BONE2, .85);
+      for (let k = -1; k <= 1; k++) cap(HP(.0, .015 + k * .03), .02, HP(-.1, .03 + k * .07 + .006 * Math.sin(T * 4 + k)), .004, SPINE, ['/', '-', '\\'], 1.15); // gill frill
+      if (jaw > .22) cap(HP(.11, -.035), .035, [(HP(.22, -.05)[0] + JW(.13, 0)[0]) / 2, (HP(.22, -.05)[1] + JW(.13, 0)[1]) / 2], .025, MOUTH, ['#', '%', '&'], .8 + .6 * roar); // inside of the mouth
+      cap(JW(0, 0), .036, JW(.15, .0), .022, M2, T_M2, 1.02); cap(JW(.04, .024), .011, JW(.14, .02), .009, BONE, ['M'], 1.15); cap(JW(.13, .02), .012, JW(.135, .07), .003, BONE, T_BONE, 1.2); // jaw, teeth, tusk
+      cap(HP(.06, .035), .08, HP(.14, .015), .066, M1, T_M, 1.08); cap(HP(.13, -.005), .05, HP(.26, -.03), .03, M1, T_M, 1.12);   // skull and snout
+      cap(HP(.09, .07), .03, HP(.2, .04), .018, M2, T_M2, 1.25);                                                                  // heavy brow over the eyes
+      cap(HP(.14, -.046), .011, HP(.245, -.052), .009, BONE, ['W'], 1.15); cap(HP(.235, -.045), .013, HP(.24, -.105), .003, BONE, T_BONE, 1.2); // teeth and fang
+      horn(0, 0, BONE, 1);
+      const nearFoot = legAt(1, 0, M1, 1.02), farFoot = foot(.5);
+      drawArm(nearArm, M1, 1.07, 1);
+      for (const [x, y, l] of [[.1, .55, .2], [.0, .4, .14], [-.12, .62, .16]]) { const b = U2(x, y - .44); cap(b, .012, [b[0] + .015 * Math.sin(T * 2 + x * 9), b[1] - l], .006, [.3, .62, .22], ['|', 's', ')', '('], 1); } // weed
       // whole, or in two halves that slide apart, fall and turn into petals
-      const d = n - SPLIT, px = QX(.06), py = QY(.55), slide = sstep(0, .75, d), f1 = clamp((d - .45) / .75, 0, 1) ** 2, f2 = clamp((d - .8) / .95, 0, 1) ** 2, Hm = h * S;
+      const d = n - SPLIT, px = QX(.08), py = QY(.6), slide = sstep(0, .75, d), f1 = clamp((d - .45) / .75, 0, 1) ** 2, f2 = clamp((d - .8) / .95, 0, 1) ** 2, Hm = h * S;
       for (const v of cells.values()) {
         let x = v[0], y = v[1], a = v[6]; if (d < 0 && y > s.waterY) continue;
         let g = v[2], r0 = v[3] * hit, r1 = v[4] * hit, r2 = v[5] * hit, blk = .94;
@@ -1483,9 +1565,22 @@ void main(){
       }
       for (const v of cells.values()) if (v[7] !== undefined) emit(v[7], v[8], blkI, cell * (1.02 + .3 * Math.max(f1, f2)), [.01, .04, .06], 1, v[14] * v[9]);
       for (const v of cells.values()) if (v[7] !== undefined) { tint[0] = v[10]; tint[1] = v[11]; tint[2] = v[12]; emit(v[7], v[8], v[13], cell * (.72 + .28 * v[6]), tint, 1.6, v[9]); }
-      const ey = alive ? 1 : 0, gl = .8 + .2 * Math.sin(simT * 7); // the eyes
-      if (ey && QY(hd[1]) < s.waterY) { for (const ex of [.02, .085]) emit(QX(hd[0] + ex), QY(hd[1] + .012), GI.O, cell0 * 1.7, [1.6, .2, .1], 1.2 * gl, .7), emit(QX(hd[0] + ex), QY(hd[1] + .012), GI.BLK, cell0 * .62, [2, 1.15, .4], 1.5 * gl, 1); if (roar > 0) for (let i = 0; i < 5; i++) { const f = (simT * 1.4 + i / 5) % 1; emit(QX(hd[0] + .16 + f * .4), QY(hd[1] - .05 + (i - 2) * .05 * (1 + 2 * f)), GI[')'], cell0 * (1.2 + 1.4 * f), [.7, 1.2, 1.05], 1.1, (1 - f) * roar); } }
-      for (let i = 0; i < 9; i++) { const f = (simT * 1.1 + ih(i, 7, 65)) % 1, x = (ih(i, 8, 66) - .4) * .5; emit(QX(x), QY(.5) + f * Hm * .45, GI[i % 2 ? "'" : '·'], cell0, [.5, 1.05, 1.1], 1, (QY(.5) + f * Hm * .45 < s.waterY ? 1 : 0) * (1 - f) * .9 * (alive ? sstep(2.6, 3.4, n) : 0)); }
+      if (!alive) return;
+      // four eyes, two big and two small; its breath smokes in the cold, the roar shakes the air
+      const gl = .8 + .2 * Math.sin(simT * 7), eo = sstep(2.4, 3.4, n);
+      for (const [ex, ey, sz] of [[.165, .042, 1.6], [.148, .05, 1.35], [.118, .07, 1], [.103, .075, .85]]) { const e = HP(ex, ey); if (QY(e[1]) < s.waterY) { emit(QX(e[0]), QY(e[1]), GI.O, cell0 * 1.7 * sz, [1.6, .2, .1], 1.2 * gl, .7 * eo); emit(QX(e[0]), QY(e[1]), GI.BLK, cell0 * .55 * sz, [2, 1.15, .4], 1.5 * gl, eo); } }
+      const mo = HP(.27, -.04);
+      if (QY(mo[1]) < s.waterY) {
+        for (let i = 0; i < 4; i++) { const f = (T * (.42 + .5 * roar) + i / 4) % 1; emit(QX(mo[0] + .05 + f * (.22 + .3 * roar)), QY(mo[1] + f * (.1 - .05 * roar)) + Math.sin(f * 6 + i) * cell0 * .6, GI[i % 2 ? '~' : '°'], cell0 * (1 + 1.6 * f), [.75, .88, 1], .9, (1 - f) * f * 1.6 * (.25 + .75 * roar) * up); }
+        if (roar > 0) for (let i = 0; i < 6; i++) { const f = (simT * 1.4 + i / 6) % 1; emit(QX(mo[0] + .08 + f * .45), QY(mo[1] + (i - 2.5) * .045 * (1 + 2 * f)), GI[')'], cell0 * (1.2 + 1.6 * f), [.7, 1.2, 1.05], 1.1, (1 - f) * roar); }
+      }
+      for (const [fx, fy, f] of [nearFoot, [hip[0] + farFoot[0], gnd(hip[0] + farFoot[0]), farFoot[2]]]) { // dust (or splash) where a foot comes down, and the ground feels it
+        if (f > .16 || wI < .05) continue; const k = 1 - f / .16, wet = ground(mx + fx * S) < yw - .2;
+        for (let i = 0; i < 5; i++) { const sx = (i - 2) / 2; emit(QX(fx + .04 + sx * (.03 + .12 * (1 - k))), QY(fy + .015 + .03 * (1 - k) * (1 - Math.abs(sx))), GI[wet ? '~' : i % 2 ? '·' : ',' ], cell0 * (.9 + .4 * (1 - k)), wet ? [.55, 1.1, 1.1] : [.9, .62, .85], 1, .6 * k * wI * up); }
+        if (!CFG.reduced && !held) camY += h * .004 * k * k * wI * (.5 + .5 * stalk);
+      }
+      if (!CFG.reduced && !held && roar > 0) { camX += h * .006 * roar * Math.sin(n * 61); camY += h * .005 * roar * Math.sin(n * 73); }
+      for (let i = 0; i < 9; i++) { const f = (simT * 1.1 + ih(i, 7, 65)) % 1, x = (ih(i, 8, 66) - .4) * .5; emit(QX(x), QY(.5) + f * Hm * .45, GI[i % 2 ? "'" : '·'], cell0, [.5, 1.05, 1.1], 1, (QY(.5) + f * Hm * .45 < s.waterY ? 1 : 0) * (1 - f) * .9 * sstep(2.6, 3.4, n) * (1 - .7 * sstep(9, 12, n))); } // it is still dripping
     }
     // ---- the leap and the cuts, drawn over everything
     function cuts(n) {
@@ -1493,7 +1588,7 @@ void main(){
       const streak = (x0, y0, x1, y1, al, th, c) => { const L = Math.hypot(x1 - x0, y1 - y0), m = Math.ceil(L / (cell0 * .42)), an = Math.atan2(y1 - y0, x1 - x0); for (let i = 0; i <= m; i++) { const u = i / m, ta = Math.sin(u * Math.PI) ** .6; emit(lerp(x0, x1, u), lerp(y0, y1, u), GI['-'], cell0 * th * (.25 + .75 * ta), c, 1.35, al * ta, an); } };
       const WHITE = [1.5, 1.45, 1.6];
       if (n > 4 && n < 5.4) emit(PX(p.head[0] + .04), PY(p.head[1] + .34), GI['!'], cell0 * 3, C_GOLD, 1.4, sstep(4, 4.15, n) - sstep(5, 5.4, n));
-      const glint = sstep(9.9, 10.15, n) - sstep(10.3, 10.75, n); if (glint > 0) { const x = PX(p.hip[0] + .13), y = PY(p.hip[1] + .08); emit(x, y, GI['✦'], cell0 * (1 + 2.6 * glint), WHITE, 1.4, glint, n * 2); streak(x - h * .3 * glint, y, x + h * .3 * glint, y, glint * .9, .9, WHITE); }
+      const glint = sstep(LEAP - .9, LEAP - .65, n) - sstep(LEAP - .5, LEAP - .05, n); if (glint > 0) { const x = PX(p.hip[0] + .13), y = PY(p.hip[1] + .08); emit(x, y, GI['✦'], cell0 * (1 + 2.6 * glint), WHITE, 1.4, glint, n * 2); streak(x - h * .3 * glint, y, x + h * .3 * glint, y, glint * .9, .9, WHITE); }
       const l = n - LEAP;
       if (l >= 0 && l < .7) { // one line of light from where he stood to where he is
         const e = sstep(0, .09, l), f = 1 - sstep(.12, .7, l), xa = .35, xb = BEHIND - .55, y0 = ground(0) + .46, y1 = ground(BEHIND) + .52, x1 = lerp(xa, xb, e);
@@ -1503,9 +1598,9 @@ void main(){
       if (l >= 0 && l < 1.5) for (let i = 0; i < 46; i++) { // petals left hanging where he was, and thrown up where he lands
         const here = i < 26, a = ih(i, 4, 84) * 6.28, v = .25 + .75 * ih(i, 5, 85), u = 1 - Math.exp(-l * 3.2), x = (here ? -.02 : BEHIND) + Math.cos(a) * v * u * .75 - (here ? u * .5 : 0), y = ground(here ? 0 : BEHIND) + (here ? .45 : .15) + Math.abs(Math.sin(a)) * v * u * .55 - l * l * .1;
         emit(IX(x), IY(y), GI[['✿', '❀', '*', '·'][i % 4]], cell0 * (1 + .8 * ih(i, 6, 86)), i % 3 ? C_PINK : WHITE, 1.1, (1 - sstep(.5, 1.5, l)) * .95, a + l * 3); }
-      const cx = IX(visitorAt(LEAP) + .12), cy = IY(ground(visitorAt(LEAP)) + .82), A = [-.5, .62, -1.05, .18, 1.15, -.2, .85, -.78];
+      const cx = IX(monX(LEAP) + .2), cy = IY(Math.max(ground(monX(LEAP)), (Y0 - s.waterY) / h - .22) + .88), A = [-.5, .62, -1.05, .18, 1.15, -.2, .85, -.78];
       for (let i = 0; i < 9; i++) { // eight quick cuts, then the one that parts it
-        const big = i === 8, at = big ? SPLIT - .06 : 11.5 + i * .095, k = n - at, life = big ? .75 : .42; if (k < 0 || k > life) continue;
+        const big = i === 8, at = big ? SPLIT - .06 : LEAP + .7 + i * .095, k = n - at, life = big ? .75 : .42; if (k < 0 || k > life) continue;
         const an = big ? Math.atan(.55) : A[i], L = h * (big ? 1.75 : .8 + .3 * ih(i, 1, 87)), g = sstep(0, .07, k), f = 1 - sstep(.1, life, k), dir = i % 2 ? 1 : -1, ox = big ? 0 : (ih(i, 2, 88) - .5) * h * .3, oy = big ? 0 : (ih(i, 3, 89) - .5) * h * .55;
         const x0 = cx + ox - dir * Math.cos(an) * L, y0 = cy + oy - dir * Math.sin(an) * L, x1 = x0 + 2 * dir * Math.cos(an) * L * g, y1 = y0 + 2 * dir * Math.sin(an) * L * g;
         streak(x0, y0, x1, y1, f * .75, (big ? 7 : 4.4) * (.3 + .7 * f), i % 2 ? C_PINK : [.55, .9, 1.5]); streak(x0, y0, x1, y1, f, (big ? 3.8 : 2.4) * (.4 + .6 * f), WHITE);
